@@ -426,6 +426,12 @@ class Reconciler:
         except Exception:
             broker_trades = []
 
+        is_options_mode = bool(
+            self.config
+            and getattr(self.config, "options", None)
+            and getattr(self.config.options, "enabled", False)
+        )
+
         for bp in broker_positions:
             bp_prod = getattr(bp, "product", Product.MIS)
             bp_exch = str(getattr(bp, "exchange", "NSE") or "NSE").upper()
@@ -441,8 +447,16 @@ class Reconciler:
                     )
                 )
             )
-            if bp_prod != Product.MIS and not is_managed_nfo_nrml:
-                continue
+            if is_options_mode:
+                # In Options mode, APEX-3 exclusively trades NFO option contracts.
+                # All cash equity (NSE/BSE) MIS/CNC positions belonging to other algorithms or manual holdings are safely isolated and ignored.
+                if bp_exch != "NFO" and not is_managed_nfo_nrml:
+                    continue
+                if not is_managed_nfo_nrml and bp.symbol not in self.sm.positions:
+                    continue
+            else:
+                if bp_prod != Product.MIS and not is_managed_nfo_nrml:
+                    continue
             bp_qty = abs(bp.quantity)
             bp_side = Side.SELL if bp.quantity < 0 else getattr(bp, "side", Side.BUY)
             if bp_qty == 0:
@@ -768,6 +782,12 @@ class Reconciler:
         except Exception as e:
             return False, f"Could not retrieve positions during flatten: {e}"
 
+        is_flatten_options_mode = bool(
+            self.config
+            and getattr(self.config, "options", None)
+            and getattr(self.config.options, "enabled", False)
+        )
+
         exit_orders: dict[str, str] = {}
         for bp in broker_positions:
             bp_prod = getattr(bp, "product", Product.MIS)
@@ -785,8 +805,16 @@ class Reconciler:
                     )
                 )
             )
-            if bp_prod != Product.MIS and not is_managed_nfo_nrml:
-                continue
+            if is_flatten_options_mode:
+                # In Options mode APEX-3 only trades NFO contracts.
+                # Skip all cash-equity (NSE/BSE) positions — they belong to the user's other algo or manual trades.
+                if bp_exch != "NFO" and not is_managed_nfo_nrml:
+                    continue
+                if not is_managed_nfo_nrml and bp.symbol not in self.sm.positions:
+                    continue
+            else:
+                if bp_prod != Product.MIS and not is_managed_nfo_nrml:
+                    continue
             bp_qty = abs(bp.quantity)
             if bp_qty == 0:
                 continue
