@@ -86,6 +86,49 @@ class ManagedPosition:
     entry_reprice_attempts: int = 0
     entry_was_optimistic: bool = False
 
+    def reset_for_reentry(self) -> None:
+        """Reset per-trade lifecycle fields before sequential same-day re-entry."""
+        self.phase = PositionPhase.FLAT
+        self.side = Side.BUY
+        self.quantity = 0
+        self.average_entry = 0.0
+        self.current_price = 0.0
+        self.entry_order_id = ""
+        self.protective_order_id = ""
+        self.exit_order_id = ""
+        self.initial_stop_price = 0.0
+        self.current_stop_price = 0.0
+        self.target_price = 0.0
+        self.target_order_id = ""
+        self.best_favorable_price = 0.0
+        self.r_value = 0.0
+        self.trail_activated = False
+        self.fee_lock_applied = False
+        self.stop_modification_count = 0
+        self.strategy_tag = ""
+        self.unrealized_pnl = 0.0
+        self.entry_timestamp = None
+        self.requested_quantity = 0
+        self.exchange = "NSE"
+        self.product = Product.MIS
+        self.is_option = False
+        self.underlying_symbol = ""
+        self.underlying_side = Side.BUY
+        self.option_type = ""
+        self.strike = 0.0
+        self.lot_size = 1
+        self.angel_symbol = ""
+        self.spot_entry_price = 0.0
+        self.spot_initial_stop = 0.0
+        self.spot_current_stop = 0.0
+        self.spot_target_price = 0.0
+        self.spot_best_favorable = 0.0
+        self.spot_r_value = 0.0
+        self.spot_atr = 0.0
+        self.catastrophic_sl_price = 0.0
+        self.entry_reprice_attempts = 0
+        self.entry_was_optimistic = False
+
     def to_position_state(self) -> PositionState:
         """Convert to public PositionState model."""
         return PositionState(
@@ -142,6 +185,8 @@ class StateMachine:
         """Get or initialize a ManagedPosition for a symbol."""
         if symbol not in self.positions:
             self.positions[symbol] = ManagedPosition(symbol=symbol)
+        elif self.positions[symbol].phase == PositionPhase.CLOSED:
+            self.positions[symbol].reset_for_reentry()
         return self.positions[symbol]
 
     def record_order_request(self, order_id: str, request: OrderRequest) -> OrderState:

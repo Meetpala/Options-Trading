@@ -656,8 +656,11 @@ class AngelDataProvider:
         elif interval in ("1d", "day"):
             angel_interval = "ONE_DAY"
 
-        # Determine bar bucket for clock boundary invalidation
-        now_ts = datetime.now(IST).timestamp()
+        # Determine bar bucket for clock boundary invalidation (respect explicit to_dt if supplied)
+        now_ist_ref = datetime.now(IST)
+        to_dt_ist = to_dt.replace(tzinfo=IST) if to_dt.tzinfo is None else to_dt.astimezone(IST)
+        effective_ref = min(now_ist_ref, to_dt_ist)
+        now_ts = effective_ref.timestamp()
         if angel_interval == "FIVE_MINUTE":
             bar_bucket = int(now_ts) // 300
         elif angel_interval == "ONE_MINUTE":
@@ -667,19 +670,26 @@ class AngelDataProvider:
         else:
             bar_bucket = int(now_ts) // 300
 
-        # Check short-term candle cache to prevent burst exhaustion
-        cache_key = (clean, interval)
+        # Check short-term candle cache scoped by (exchange, symbol, interval) & clock bar bucket
+        cache_key = (exchange.upper(), clean, interval)
         now_mono = time.monotonic()
         if cache_key in self._candle_cache:
             cached_t, cached_bucket, cached_candles = self._candle_cache[cache_key]
             if (bar_bucket == cached_bucket) and (now_mono - cached_t) < self._candle_cache_ttl and cached_candles:
                 return cached_candles
 
-        # Check error backoff cooldown (e.g. rate limit 429)
+        # Check error backoff cooldown (e.g. rate limit 429); FAIL CLOSED on candle-boundary mismatch!
         if cache_key in self._error_backoff:
             if now_mono < self._error_backoff[cache_key]:
-                if cache_key in self._candle_cache and self._candle_cache[cache_key][2]:
-                    return self._candle_cache[cache_key][2]
+                if cache_key in self._candle_cache:
+                    _, cached_bucket, cached_candles = self._candle_cache[cache_key]
+                    if cached_candles and cached_bucket == bar_bucket:
+                        return cached_candles
+                    if cached_candles and cached_bucket != bar_bucket:
+                        logger.warning(
+                            "Candle-boundary cache mismatch for %s (%s): refusing stale bucket %s != %s",
+                            clean, interval, cached_bucket, bar_bucket,
+                        )
                 return []
             else:
                 del self._error_backoff[cache_key]
@@ -689,9 +699,15 @@ class AngelDataProvider:
                 acquired = self._rate_limiter.acquire("historical", timeout=4.0)
                 if not acquired:
                     logger.warning("Rate limit timeout acquiring historical token for %s", clean)
-                    if cache_key in self._candle_cache and self._candle_cache[cache_key][2]:
-                        logger.info("Serving stale cached candles for %s due to rate limit timeout", clean)
-                        return self._candle_cache[cache_key][2]
+                    if cache_key in self._candle_cache:
+                        _, cached_bucket, cached_candles = self._candle_cache[cache_key]
+                        if cached_candles and cached_bucket == bar_bucket:
+                            logger.info("Serving same-bucket cached candles for %s due to rate limit timeout", clean)
+                            return cached_candles
+                        logger.warning(
+                            "Candle-boundary cache mismatch for %s (%s) on rate limit: failing closed (%s != %s)",
+                            clean, interval, cached_bucket, bar_bucket,
+                        )
                     return []
 
             try:
@@ -710,7 +726,7 @@ class AngelDataProvider:
                     for row in res["data"]:
                         t_str = row[0]
                         dt = datetime.fromisoformat(t_str.replace("Z", "+00:00")).astimezone(IST)
-                        now_ist = datetime.now(IST)
+                        now_ist = effective_ref
                         int_upper = str(interval).upper()
                         if "1MIN" in int_upper or "1M" in int_upper or "ONE_MIN" in int_upper or int_upper == "MINUTE":
                             tf_min = 1
@@ -744,8 +760,14 @@ class AngelDataProvider:
             except Exception as e:
                 logger.error("Angel One get_historical error for %s: %s", clean, e)
                 self._error_backoff[cache_key] = now_mono + 10.0  # 10s cooldown
-                if cache_key in self._candle_cache and self._candle_cache[cache_key][2]:
-                    return self._candle_cache[cache_key][2]
+                if cache_key in self._candle_cache:
+                    _, cached_bucket, cached_candles = self._candle_cache[cache_key]
+                    if cached_candles and cached_bucket == bar_bucket:
+                        return cached_candles
+                    logger.warning(
+                        "Candle-boundary cache mismatch for %s (%s) after API error: failing closed (%s != %s)",
+                        clean, interval, cached_bucket, bar_bucket,
+                    )
 
         return []
 

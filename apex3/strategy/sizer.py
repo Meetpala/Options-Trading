@@ -144,6 +144,7 @@ def size_position(
     limits_config: LimitsConfig,
     risk_config: RiskConfig,
     order_margin_estimate: Optional[OrderMarginEstimate] = None,
+    max_slots_override: Optional[int] = None,
 ) -> SizingResult:
     """Compute exact risk-sized and notional-budgeted quantity for a qualified symbol.
 
@@ -308,7 +309,7 @@ def size_position(
 
     # 3. Equal Notional Allocation across max_symbols slots (e.g. 2 slots = ₹28,500 each)
     mult = max(1, int(getattr(instrument, "lot_multiplier", 1) or 1))
-    n = max(1, limits_config.max_symbols)
+    n = max(1, int(max_slots_override) if max_slots_override is not None else limits_config.max_symbols)
     per_symbol_budget = (usable_margin * effective_leverage) / n
 
     # Q_notional = floor(B / (E * mult))
@@ -322,8 +323,44 @@ def size_position(
     per_share_risk = per_share_loss + slippage_cost
     per_lot_risk = per_share_risk * mult
 
-    # RISK = Rupee risk budget for this trade
-    equity_base = margin_info.net_value if margin_info.net_value > 0 else margin_info.equity_available
+    # RISK = Rupee risk budget for this trade (cash equity only; exclude non-cash collateral)
+    raw_net = float(getattr(margin_info, "net_value", 0.0) or 0.0)
+    raw_avail = float(getattr(margin_info, "equity_available", 0.0) or 0.0)
+    raw_used = float(getattr(margin_info, "equity_used", 0.0) or 0.0)
+    raw_coll = max(0.0, float(getattr(margin_info, "collateral", 0.0) or 0.0))
+    if raw_net > 0.0:
+        equity_base = max(0.0, raw_net - raw_coll) if (raw_coll > 0.0 and raw_net > raw_avail + raw_used + 1e-6) else raw_net
+    else:
+        equity_base = raw_avail
+
+    floor = float(getattr(limits_config, "min_capital_floor", 0.0) or 0.0)
+    if floor > 0.0 and equity_base < floor:
+        return SizingResult(
+            symbol=symbol,
+            quantity=0,
+            is_valid=False,
+            side=side,
+            entry_price=entry_price,
+            stop_price=stop_price,
+            per_share_risk=per_share_risk,
+            notional_value=0.0,
+            trade_risk_rupees=0.0,
+            usable_margin=usable_margin,
+            per_symbol_budget=per_symbol_budget,
+            effective_leverage=effective_leverage,
+            q_notional=0,
+            q_risk=0,
+            q_margin=0,
+            gate=GateResult(
+                name="MIN_CAPITAL_FLOOR",
+                status=GateStatus.FAIL,
+                reason=f"Cash equity ₹{equity_base:,.2f} < minimum capital floor ₹{floor:,.2f}",
+                data={"equity_base": equity_base, "min_capital_floor": floor},
+            ),
+            rejection_code="MIN_CAPITAL_FLOOR_BREACHED",
+            rejection_reason=f"Live equity ₹{equity_base:,.2f} below minimum floor ₹{floor:,.2f}",
+        )
+
     trade_risk_rupees = equity_base * (risk_config.risk_per_trade_pct / 100.0)
 
     q_risk = math.floor(trade_risk_rupees / per_lot_risk) if per_lot_risk > 0 else 0

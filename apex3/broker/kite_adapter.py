@@ -235,17 +235,29 @@ class KiteAdapter(BrokerInterface):
             avail_data = margins.get("available", {})
             util_data = margins.get("utilised", {})
 
-            # live_balance or net
-            live_balance = float(avail_data.get("live_balance", margins.get("net", 0.0)))
-            equity_used = float(util_data.get("debits", 0.0))
-            collateral = float(avail_data.get("collateral", 0.0))
-            net_value = float(margins.get("net", live_balance + equity_used))
+            # Reconstruct true free cash strictly WITHOUT over-counting non-cash collateral.
+            # In Zerodha Kite, `margins["net"]` and some fallback fields can include pledged `collateral`.
+            equity_used = float(util_data.get("debits", 0.0) or 0.0)
+            collateral = float(avail_data.get("collateral", 0.0) or 0.0)
+            if avail_data.get("live_balance") is not None:
+                live_balance = float(avail_data.get("live_balance", 0.0) or 0.0)
+            elif "cash" in avail_data or "intraday_payin" in avail_data:
+                cash_component = float(avail_data.get("cash", 0.0) or 0.0) + float(avail_data.get("intraday_payin", 0.0) or 0.0)
+                live_balance = max(0.0, cash_component - equity_used)
+            else:
+                live_balance = max(0.0, float(margins.get("net", 0.0) or 0.0) - collateral)
+
+            if "net" in margins and margins.get("net") is not None:
+                raw_net = float(margins.get("net", 0.0) or 0.0)
+                cash_net_value = max(0.0, raw_net - collateral) if collateral > 0.0 else raw_net
+            else:
+                cash_net_value = live_balance + equity_used
 
             return MarginInfo(
                 equity_available=live_balance,
                 equity_used=equity_used,
                 collateral=collateral,
-                net_value=net_value,
+                net_value=cash_net_value,
                 timestamp=datetime.now(IST),
             )
         except Exception as e:
@@ -304,6 +316,11 @@ class KiteAdapter(BrokerInterface):
 
     def place_order(self, request: OrderRequest) -> str:
         """Place an order via Kite Connect."""
+        if request.order_type in (OrderType.MARKET, OrderType.SL_M):
+            raise ValueError(
+                f"Exchange compliance violation: raw {request.order_type.value} orders are prohibited; "
+                "use bounded LIMIT or SL orders only."
+            )
         self._require_live()
         self._require_kite()
         self._acquire_rate_limit("orders")
@@ -346,6 +363,10 @@ class KiteAdapter(BrokerInterface):
         order_type: Optional[str] = None,
     ) -> bool:
         """Modify an order via Kite Connect."""
+        if order_type is not None and str(order_type).upper().strip() in ("MARKET", "SL-M", "SL_M"):
+            raise ValueError(
+                f"Exchange compliance violation: modifying order to raw {order_type} is prohibited."
+            )
         self._require_live()
         self._require_kite()
         self._acquire_rate_limit("orders")

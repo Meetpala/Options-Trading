@@ -54,7 +54,7 @@ from apex3.reconciliation.reconciler import Reconciler
 from apex3.reconciliation.state_machine import PositionPhase, StateMachine
 from apex3.strategy.accounting import build_session_pnl
 from apex3.strategy.regime import MarketRegime, evaluate_market_regime
-from apex3.strategy.risk import evaluate_portfolio_risk
+from apex3.strategy.risk import cash_equity_base, compute_dynamic_max_slots, evaluate_portfolio_risk
 from apex3.strategy.schedule import SessionScheduler, SessionState
 from apex3.strategy.signal import build_opening_range, evaluate_signal, validate_late_start_signal
 from apex3.strategy.sizer import size_position
@@ -817,7 +817,7 @@ class StrategyEngine:
         )
         spot_r = abs(entry_price - initial_stop)
 
-        # 6. Place Option BUY Order (BOTH Bull CE and Bear PE are Side.BUY!)
+        # 6. Pre-check broker order margin & place Option BUY Order (BOTH Bull CE and Bear PE are Side.BUY!)
         entry_req = OrderRequest(
             symbol=opt_sym,
             exchange=opt_exch,
@@ -829,6 +829,26 @@ class StrategyEngine:
             tag=tag,
             strategy_id=self.session_tag,
         )
+
+        if hasattr(self.broker, "estimate_order_margin"):
+            try:
+                opt_margin_est = self.broker.estimate_order_margin(entry_req)
+                if opt_margin_est and getattr(opt_margin_est, "required_margin", 0.0) > 0:
+                    req_total = float(opt_margin_est.required_margin)
+                    if usable_cash > 0 and req_total > usable_cash:
+                        decisions.append(
+                            StrategyDecision(
+                                decision=Decision.WAIT,
+                                symbol=opt_sym,
+                                side=Side.BUY,
+                                timestamp_ist=now,
+                                reason_codes=["OPTION_INSUFFICIENT_MARGIN"],
+                                explanation=f"Broker estimated margin Rs {req_total:,.2f} exceeds usable cash Rs {usable_cash:,.2f}",
+                            )
+                        )
+                        return False
+            except Exception as est_err:
+                logger.warning("Option order margin estimate warning for %s: %s", opt_sym, est_err)
 
         entry_order_id = self.broker.place_order(entry_req)
         entry_state = self.broker.get_order_status(entry_order_id)
@@ -2113,6 +2133,16 @@ class StrategyEngine:
                             valid_move = protected_stop < pos.current_stop_price and protected_stop >= current_price
 
                         if valid_move:
+                            headroom = self.config.stops.modification_headroom
+                            max_mods = self.config.stops.max_modifications_per_order
+                            if pos.stop_modification_count >= (max_mods - headroom):
+                                logger.warning(
+                                    "Modification headroom exhausted for %s (%d/%d); skipping fee-lock modify",
+                                    pos.symbol, pos.stop_modification_count, max_mods,
+                                )
+                                valid_move = False
+
+                        if valid_move:
                             prev_stop = pos.current_stop_price
                             trigger, limit = calculate_stop_limit_prices(pos.side, protected_stop, self.config.stops, tick)
                             mod_confirmed = False
@@ -2276,6 +2306,12 @@ class StrategyEngine:
             )
             self.latest_session_pnl = session_pnl
             margin_info = self.broker.get_margins()
+            is_opt_mode = self._is_options_mode()
+            active_floor = (
+                float(getattr(self.config.options, "min_capital_floor_inr", self.config.limits.min_capital_floor))
+                if is_opt_mode
+                else float(getattr(self.config.limits, "min_capital_floor", 0.0))
+            )
             daily_risk_status = evaluate_portfolio_risk(
                 open_positions=risk_positions,
                 margin_info=margin_info,
@@ -2284,6 +2320,15 @@ class StrategyEngine:
                 risk_config=self.config.risk,
                 additional_realized_pnl=session_pnl.realized_pnl,
                 estimated_charges=session_pnl.estimated_charges,
+                min_capital_floor_override=active_floor,
+                is_options_mode=is_opt_mode,
+                options_config=self.config.options,
+            )
+            raw_slots = getattr(daily_risk_status, "effective_max_slots", None)
+            effective_max_slots = (
+                raw_slots
+                if isinstance(raw_slots, int) and not isinstance(raw_slots, bool)
+                else self.config.limits.max_symbols
             )
             self._consecutive_pnl_failures = 0
         except Exception as exc:
@@ -2339,10 +2384,15 @@ class StrategyEngine:
                 logger.critical("Daily loss limit breached with open positions! Squaring off immediately.")
                 _, flatten_msg = self.reconciler.execute_flatten_sequence()
 
+            breach_msg = (
+                f"Options daily net P&L Rs {session_pnl.net_pnl:,.2f} breached hard cap (-Rs {self.config.options.daily_loss_limit_inr:,.2f})"
+                if opt_daily_breached
+                else daily_risk_status.gate.reason
+            )
             self.journal.log_warning(
                 severity="CRITICAL",
                 code="DAILY_LOSS_LIMIT_BREACHED",
-                message=f"{daily_risk_status.gate.reason}. {flatten_msg}".strip(),
+                message=f"{breach_msg}. {flatten_msg}".strip(),
                 data={
                     "net_day_pnl": session_pnl.net_pnl,
                     "realized_pnl": session_pnl.realized_pnl,
@@ -2356,9 +2406,20 @@ class StrategyEngine:
                     decision=Decision.HALT,
                     timestamp_ist=now,
                     reason_codes=["DAILY_LOSS_LIMIT_BREACHED"],
-                    explanation=f"{daily_risk_status.gate.reason}. {flatten_msg}".strip(),
+                    explanation=f"{breach_msg}. {flatten_msg}".strip(),
                     gates=[daily_risk_status.gate],
                     broker_action="DAILY_LOSS_BREACH_FLATTEN" if has_open else "",
+                )
+            ]
+
+        if getattr(daily_risk_status, "is_capital_below_floor", False) is True:
+            return decisions + [
+                StrategyDecision(
+                    decision=Decision.HALT,
+                    timestamp_ist=now,
+                    reason_codes=["MIN_CAPITAL_FLOOR_BREACHED"],
+                    explanation=daily_risk_status.gate.reason,
+                    gates=[daily_risk_status.gate],
                 )
             ]
 
@@ -2431,19 +2492,19 @@ class StrategyEngine:
             )
             return decisions
 
-        # If already at max simultaneous positions, cannot take new entries
+        # If already at max simultaneous positions (dynamically scaled by live cash equity), block new entries
         active_managed_count = sum(
             1 for p in self.state_machine.positions.values()
             if p.quantity > 0 or p.phase in (PositionPhase.ENTERING, PositionPhase.OPEN_UNPROTECTED, PositionPhase.EXITING)
         )
-        if active_managed_count >= self.config.limits.max_symbols:
+        if active_managed_count >= effective_max_slots:
             if not decisions:
                 decisions.append(
                     StrategyDecision(
                         decision=Decision.WAIT,
                         timestamp_ist=now,
                         reason_codes=["MAX_POSITIONS_REACHED"],
-                        explanation=f"Already holding maximum simultaneous positions ({active_managed_count}/{self.config.limits.max_symbols})",
+                        explanation=f"Already holding maximum simultaneous positions ({active_managed_count}/{effective_max_slots})",
                     )
                 )
             return decisions
@@ -2789,7 +2850,7 @@ class StrategyEngine:
         for sym in qualified_candidates:
             if entries_submitted >= max_new:
                 break
-            if len(risk_positions) >= self.config.limits.max_symbols:
+            if len(risk_positions) >= effective_max_slots:
                 break
             sig, inst, stock_candles, quote = evaluated_signals[sym]
             completed_stock_candles = [c for c in stock_candles if c.is_complete] or stock_candles
@@ -2993,6 +3054,7 @@ class StrategyEngine:
                 limits_config=self.config.limits,
                 risk_config=self.config.risk,
                 order_margin_estimate=order_margin_est,
+                max_slots_override=effective_max_slots,
             )
 
             if not sizing.is_valid or sizing.quantity <= 0:
@@ -3018,6 +3080,8 @@ class StrategyEngine:
                 risk_config=self.config.risk,
                 additional_realized_pnl=session_pnl.realized_pnl,
                 estimated_charges=session_pnl.estimated_charges,
+                effective_max_slots=effective_max_slots,
+                min_capital_floor_override=active_floor,
             )
 
             if not risk_status.can_open_new_trade:

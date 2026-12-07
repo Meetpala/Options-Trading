@@ -27,6 +27,7 @@ from apex3.models import (
     OrderMarginEstimate,
     OrderRequest,
     OrderState,
+    OrderType,
     PositionState,
     Quote,
 )
@@ -249,6 +250,11 @@ class HybridBrokerAdapter(BrokerInterface):
 
     def place_order(self, request: OrderRequest) -> str:
         """Submit live order EXCLUSIVELY to Zerodha."""
+        if request.order_type in (OrderType.MARKET, OrderType.SL_M):
+            raise ValueError(
+                f"Exchange compliance violation: raw {request.order_type.value} orders are prohibited; "
+                "use bounded LIMIT or SL orders only."
+            )
         logger.info("HYBRID ROUTE: Routing order for %s to ZERODHA", request.symbol)
         return self.execution_broker.place_order(request)
 
@@ -261,6 +267,10 @@ class HybridBrokerAdapter(BrokerInterface):
         order_type: Optional[str] = None,
     ) -> bool:
         """Modify order EXCLUSIVELY on Zerodha."""
+        if order_type is not None and str(order_type).upper().strip() in ("MARKET", "SL-M", "SL_M"):
+            raise ValueError(
+                f"Exchange compliance violation: modifying order to raw {order_type} is prohibited."
+            )
         return self.execution_broker.modify_order(
             order_id=order_id,
             quantity=quantity,

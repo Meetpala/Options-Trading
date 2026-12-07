@@ -98,6 +98,10 @@ class LimitsConfig:
     max_leverage: float = 4.0
     min_accepted_leverage: float = 3.5
     safety_reserve_pct: float = 5.0
+    min_capital_floor: float = 10000.0
+    equity_per_slot_inr: float = 7500.0
+    dynamic_slot_scaling: bool = True
+    max_slots_ceiling: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -168,6 +172,8 @@ class OptionsConfig:
     min_volume_lots: int = 5                    # Require >= 5 lots traded today OR >= min_oi_lots open interest
     min_oi_lots: int = 10                       # Minimum OI in lots to block dead/illiquid strikes
     # Capital & risk limits for options buying
+    min_capital_floor_inr: float = 10_000.0   # Halt new option entries if cash equity falls below floor
+    capital_per_slot_inr: float = 35_000.0    # Dynamic slot scaling step for NFO option buying
     max_capital_per_trade_inr: float = 45_000.0 # Cap single-lot premium outlay per trade
     daily_loss_limit_inr: float = 7_500.0       # Hard daily loss stop across option trades (~2 max 1R losses on Rs 1L)
     # Hybrid Spot-Triggered Exits + Catastrophic Broker Option SL
@@ -604,6 +610,14 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
             max_leverage=float(acc_raw.get("max_intraday_leverage", limits_raw.get("max_leverage", 4.0))),
             min_accepted_leverage=float(limits_raw.get("min_accepted_leverage", 3.5)),
             safety_reserve_pct=safety_pct,
+            min_capital_floor=float(acc_raw.get("min_capital_floor_inr", limits_raw.get("min_capital_floor", 10000.0))),
+            equity_per_slot_inr=float(acc_raw.get("equity_per_slot_inr", limits_raw.get("equity_per_slot_inr", 7500.0))),
+            dynamic_slot_scaling=bool(acc_raw.get("dynamic_slot_scaling", limits_raw.get("dynamic_slot_scaling", True))),
+            max_slots_ceiling=(
+                int(acc_raw["max_slots_ceiling"])
+                if acc_raw.get("max_slots_ceiling") is not None
+                else (int(limits_raw["max_slots_ceiling"]) if limits_raw.get("max_slots_ceiling") is not None else None)
+            ),
         ),
         risk=RiskConfig(
             risk_per_trade_pct=risk_per_trade,
@@ -746,6 +760,8 @@ def _parse_options_config(opt_raw: dict) -> OptionsConfig:
         min_depth_lots=int(opt_raw.get("min_depth_lots", 2)),
         min_volume_lots=int(opt_raw.get("min_volume_lots", 5)),
         min_oi_lots=int(opt_raw.get("min_oi_lots", 10)),
+        min_capital_floor_inr=float(opt_raw.get("min_capital_floor_inr", 10_000.0)),
+        capital_per_slot_inr=float(opt_raw.get("capital_per_slot_inr", 35_000.0)),
         max_capital_per_trade_inr=float(opt_raw.get("max_capital_per_trade_inr", 45_000.0)),
         daily_loss_limit_inr=float(opt_raw.get("daily_loss_limit_inr", 7_500.0)),
         catastrophic_sl_pct=float(opt_raw.get("catastrophic_sl_pct", 35.0)),

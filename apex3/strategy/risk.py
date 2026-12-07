@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from apex3.config import LimitsConfig, RiskConfig
+from apex3.config import LimitsConfig, OptionsConfig, RiskConfig
 from apex3.models import GateResult, GateStatus, MarginInfo, PositionState
 
 
@@ -36,6 +36,56 @@ class PortfolioRiskStatus:
     can_open_new_trade: bool
     gate: GateResult
     reasons: list[str] = field(default_factory=list)
+    is_capital_below_floor: bool = False
+    effective_max_slots: int = 2
+
+
+def _strict_num(val: object, default: float = 0.0) -> float:
+    """Require a real int/float (never silently coerce MagicMock.__float__() == 1.0)."""
+    if val is None:
+        return default
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise TypeError(f"Expected numeric margin value, got {type(val).__name__}")
+    return float(val)
+
+
+def cash_equity_base(margin_info: MarginInfo) -> float:
+    """Reconstruct cash equity base strictly without over-counting non-cash collateral."""
+    net_val = _strict_num(getattr(margin_info, "net_value", 0.0))
+    avail = _strict_num(getattr(margin_info, "equity_available", 0.0))
+    used = _strict_num(getattr(margin_info, "equity_used", 0.0))
+    collateral = max(0.0, _strict_num(getattr(margin_info, "collateral", 0.0)))
+    if net_val > 0.0:
+        if collateral > 0.0 and net_val > (avail + used + 1e-6):
+            return max(0.0, net_val - collateral)
+        return net_val
+    return max(0.0, avail)
+
+
+def compute_dynamic_max_slots(
+    equity_base: float,
+    limits_config: LimitsConfig,
+    is_options_mode: bool = False,
+    options_config: Optional[OptionsConfig] = None,
+) -> int:
+    """Dynamically scale maximum concurrent position slots based on live cash equity."""
+    floor = (
+        float(getattr(options_config, "min_capital_floor_inr", getattr(limits_config, "min_capital_floor", 0.0)))
+        if (is_options_mode and options_config is not None)
+        else float(getattr(limits_config, "min_capital_floor", 0.0))
+    )
+    if equity_base <= 0.0 or (floor > 0.0 and equity_base < floor):
+        return 0
+    ceiling = int(getattr(limits_config, "max_slots_ceiling", None) or limits_config.max_symbols or 1)
+    ceiling = max(1, ceiling)
+    if not getattr(limits_config, "dynamic_slot_scaling", True):
+        return max(1, min(ceiling, int(limits_config.max_symbols)))
+    if is_options_mode and options_config is not None:
+        per_slot = max(1.0, float(getattr(options_config, "capital_per_slot_inr", 35_000.0)))
+    else:
+        per_slot = max(1.0, float(getattr(limits_config, "equity_per_slot_inr", 7500.0)))
+    scaled = max(1, int(equity_base // per_slot))
+    return min(ceiling, scaled)
 
 
 def calculate_position_risk(position: PositionState) -> float:
@@ -66,6 +116,10 @@ def evaluate_portfolio_risk(
     risk_config: RiskConfig,
     additional_realized_pnl: float = 0.0,
     estimated_charges: float = 0.0,
+    effective_max_slots: Optional[int] = None,
+    min_capital_floor_override: Optional[float] = None,
+    is_options_mode: bool = False,
+    options_config: Optional[OptionsConfig] = None,
 ) -> PortfolioRiskStatus:
     """Evaluate whether a proposed trade can be taken without breaching any risk limits.
 
@@ -77,11 +131,13 @@ def evaluate_portfolio_risk(
         risk_config: RiskConfig (per-trade, combined, daily loss)
         additional_realized_pnl: Realized P&L from closed trades today
         estimated_charges: Estimated brokerage + taxes incurred today
+        effective_max_slots: Optional dynamic concurrent slot cap computed from live equity
+        min_capital_floor_override: Optional minimum capital floor override
 
     Returns:
         PortfolioRiskStatus containing pass/fail gate and current risk metrics.
     """
-    equity_base = margin_info.net_value if margin_info.net_value > 0 else margin_info.equity_available
+    equity_base = cash_equity_base(margin_info)
     if equity_base <= 0:
         return PortfolioRiskStatus(
             equity_base=equity_base,
@@ -102,11 +158,36 @@ def evaluate_portfolio_risk(
                 data={"equity_base": equity_base},
             ),
             reasons=["ZERO_OR_NEGATIVE_EQUITY"],
+            is_capital_below_floor=True,
+            effective_max_slots=0,
         )
+
+    floor = float(
+        min_capital_floor_override
+        if min_capital_floor_override is not None
+        else (
+            getattr(options_config, "min_capital_floor_inr", getattr(limits_config, "min_capital_floor", 0.0))
+            if (is_options_mode and options_config is not None)
+            else getattr(limits_config, "min_capital_floor", 0.0)
+        )
+    )
+    is_capital_below_floor = floor > 0.0 and equity_base < floor
+    active_max_slots = (
+        int(effective_max_slots)
+        if effective_max_slots is not None
+        else compute_dynamic_max_slots(
+            equity_base,
+            limits_config,
+            is_options_mode=is_options_mode,
+            options_config=options_config,
+        )
+    )
+    if is_capital_below_floor:
+        active_max_slots = 0
 
     # 1. Open Positions Count
     open_count = len([p for p in open_positions if p.quantity > 0])
-    is_max_positions = open_count >= limits_config.max_symbols
+    is_max_positions = open_count >= max(1, active_max_slots) if not is_capital_below_floor else True
 
     # 2. Open Risk across all active positions
     current_open_risk = sum(calculate_position_risk(p) for p in open_positions if p.quantity > 0)
@@ -127,6 +208,12 @@ def evaluate_portfolio_risk(
     reasons: list[str] = []
     can_open = True
 
+    if is_capital_below_floor:
+        can_open = False
+        reasons.append(
+            f"Minimum capital floor breached: Live cash equity ₹{equity_base:,.2f} < floor ₹{floor:,.2f}"
+        )
+
     if is_daily_loss_breached:
         can_open = False
         reasons.append(
@@ -137,7 +224,7 @@ def evaluate_portfolio_risk(
         if is_max_positions:
             can_open = False
             reasons.append(
-                f"Max simultaneous positions reached ({open_count}/{limits_config.max_symbols})"
+                f"Max simultaneous positions reached ({open_count}/{active_max_slots})"
             )
 
         if total_open_risk_pct > risk_config.max_combined_open_risk_pct:
@@ -178,7 +265,11 @@ def evaluate_portfolio_risk(
                 "net_pnl": net_day_pnl,
                 "open_risk_pct": total_open_risk_pct,
                 "positions_count": open_count,
+                "effective_max_slots": active_max_slots,
+                "min_capital_floor": floor,
             },
         ),
         reasons=reasons,
+        is_capital_below_floor=is_capital_below_floor,
+        effective_max_slots=active_max_slots,
     )
