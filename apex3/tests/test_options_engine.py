@@ -25,11 +25,12 @@ from apex3.broker.paper import PaperBroker
 from apex3.config import CostsConfig, OptionsConfig, load_config
 from apex3.journal.sqlite_journal import Journal
 from apex3.strategy.accounting import build_session_pnl
-from apex3.strategy.risk import calculate_position_risk
+from apex3.strategy.risk import calculate_position_risk, verified_option_stop_price
 from apex3.models import (
     Candle,
     Decision,
     InstrumentInfo,
+    MarginInfo,
     OrderRequest,
     OrderState,
     OrderStatus,
@@ -334,6 +335,161 @@ def test_open_option_risk_includes_expected_closing_fee():
 
     # ₹8,313.75 gross risk to the SL-limit plus ₹50.84 expected exit charges.
     assert risk == pytest.approx(8_364.59, abs=0.01)
+
+
+def test_unprotected_long_option_risk_counts_full_premium():
+    position = PositionState(
+        symbol="TRENT26DEC3000CE", side=Side.BUY, quantity=225,
+        average_entry=100.0, current_price=90.0,
+        protective_stop_price=0.0, exchange="NFO",
+    )
+
+    risk = calculate_position_risk(position, CostsConfig())
+
+    assert risk >= 22_500.0
+
+
+def test_cancelled_or_incomplete_option_stop_is_not_counted_as_protection():
+    request = OrderRequest(
+        symbol="TRENT26DEC3000CE", exchange="NFO", side=Side.SELL,
+        quantity=200, price=63.05, trigger_price=65.0,
+        product=Product.NRML, order_type=OrderType.SL,
+    )
+    cancelled = OrderState(
+        order_id="STOP1", request=request, status=OrderStatus.CANCELLED,
+    )
+    undersized = OrderState(
+        order_id="STOP2", request=request, status=OrderStatus.TRIGGER_PENDING,
+    )
+    active = OrderState(
+        order_id="STOP3",
+        request=OrderRequest(
+            symbol=request.symbol, exchange="NFO", side=Side.SELL,
+            quantity=225, price=63.05, trigger_price=65.0,
+            product=Product.NRML, order_type=OrderType.SL,
+        ),
+        status=OrderStatus.TRIGGER_PENDING,
+    )
+
+    assert verified_option_stop_price(cancelled, expected_quantity=225) == 0.0
+    assert verified_option_stop_price(undersized, expected_quantity=225) == 0.0
+    assert verified_option_stop_price(active, expected_quantity=225) == 63.05
+
+
+def test_pending_option_reprice_is_blocked_if_it_exceeds_approved_risk(tmp_path):
+    cfg = load_config()
+    cfg.options = OptionsConfig(enabled=True, entry_reprice_after_sec=10)
+    broker = MagicMock()
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    broker.get_instrument_info.return_value = InstrumentInfo(
+        symbol="TRENT26DEC100CE", exchange="NFO", tick_size=0.05,
+        lot_size=1, lower_circuit=1.0,
+    )
+    broker.get_margins.return_value = MarginInfo(
+        equity_available=15_000.0, net_value=15_000.0,
+    )
+    broker.get_quote.side_effect = [
+        Quote(
+            symbol="TRENT26DEC100CE", exchange="NFO", last_price=219.0,
+            bid=216.0, ask=220.0, volume=10_000,
+            timestamp=now, is_fresh=True,
+        ),
+        Quote(
+            symbol="TRENT", exchange="NSE", last_price=100.0,
+            bid=99.95, ask=100.05, volume=10_000,
+            timestamp=now, is_fresh=True,
+        ),
+    ]
+    engine = StrategyEngine(
+        config=cfg,
+        broker=broker,
+        journal=Journal(db_path=str(tmp_path / "reprice_risk.db")),
+    )
+    pending = engine.state_machine.get_or_create_position("TRENT26DEC100CE")
+    pending.symbol = "TRENT26DEC100CE"
+    pending.exchange = "NFO"
+    pending.product = Product.NRML
+    pending.is_option = True
+    pending.phase = PositionPhase.ENTERING
+    pending.entry_order_id = "ENTRY1"
+    pending.entry_timestamp = now - timedelta(seconds=11)
+    pending.entry_was_optimistic = True
+    pending.underlying_symbol = "TRENT"
+    pending.underlying_side = Side.BUY
+    pending.spot_initial_stop = 90.0
+    pending.option_type = "CE"
+    pending.strike = 100.0
+    pending.lot_size = 1
+    pending.requested_quantity = 1
+    pending.average_entry = 195.0
+    pending.approved_entry_risk_inr = 119.62
+
+    engine._reconcile_entering_option(
+        pending,
+        OrderState(order_id="ENTRY1", status=OrderStatus.OPEN),
+        now,
+    )
+
+    broker.modify_order.assert_not_called()
+    assert pending.average_entry == 195.0
+
+
+def test_pending_option_reprice_still_works_within_approved_risk(tmp_path):
+    cfg = load_config()
+    cfg.options = OptionsConfig(enabled=True, entry_reprice_after_sec=10)
+    broker = MagicMock()
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    broker.get_instrument_info.return_value = InstrumentInfo(
+        symbol="TRENT26DEC100CE", exchange="NFO", tick_size=0.05,
+        lot_size=1, lower_circuit=1.0,
+    )
+    broker.get_margins.return_value = MarginInfo(
+        equity_available=15_000.0, net_value=15_000.0,
+    )
+    broker.get_quote.side_effect = [
+        Quote(
+            symbol="TRENT26DEC100CE", exchange="NFO", last_price=101.0,
+            bid=100.0, ask=102.0, volume=10_000,
+            timestamp=now, is_fresh=True,
+        ),
+        Quote(
+            symbol="TRENT", exchange="NSE", last_price=100.0,
+            bid=99.95, ask=100.05, volume=10_000,
+            timestamp=now, is_fresh=True,
+        ),
+    ]
+    engine = StrategyEngine(
+        config=cfg,
+        broker=broker,
+        journal=Journal(db_path=str(tmp_path / "reprice_allowed.db")),
+    )
+    pending = engine.state_machine.get_or_create_position("TRENT26DEC100CE")
+    pending.symbol = "TRENT26DEC100CE"
+    pending.exchange = "NFO"
+    pending.product = Product.NRML
+    pending.is_option = True
+    pending.phase = PositionPhase.ENTERING
+    pending.entry_order_id = "ENTRY2"
+    pending.entry_timestamp = now - timedelta(seconds=11)
+    pending.entry_was_optimistic = True
+    pending.underlying_symbol = "TRENT"
+    pending.underlying_side = Side.BUY
+    pending.spot_initial_stop = 90.0
+    pending.option_type = "CE"
+    pending.strike = 100.0
+    pending.lot_size = 1
+    pending.requested_quantity = 1
+    pending.average_entry = 100.0
+    pending.approved_entry_risk_inr = 120.0
+
+    engine._reconcile_entering_option(
+        pending,
+        OrderState(order_id="ENTRY2", status=OrderStatus.OPEN),
+        now,
+    )
+
+    broker.modify_order.assert_called_once_with("ENTRY2", price=102.05)
+    assert pending.average_entry == 102.05
 
 
 def test_option_selector_rejects_lot_that_exceeds_trade_risk_budget():

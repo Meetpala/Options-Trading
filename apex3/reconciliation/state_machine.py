@@ -83,6 +83,8 @@ class ManagedPosition:
     spot_r_value: float = 0.0
     spot_atr: float = 0.0
     catastrophic_sl_price: float = 0.0
+    pending_stop_limit_price: float = 0.0
+    approved_entry_risk_inr: float = 0.0
     entry_reprice_attempts: int = 0
     entry_was_optimistic: bool = False
 
@@ -126,6 +128,8 @@ class ManagedPosition:
         self.spot_r_value = 0.0
         self.spot_atr = 0.0
         self.catastrophic_sl_price = 0.0
+        self.pending_stop_limit_price = 0.0
+        self.approved_entry_risk_inr = 0.0
         self.entry_reprice_attempts = 0
         self.entry_was_optimistic = False
 

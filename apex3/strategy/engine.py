@@ -54,7 +54,12 @@ from apex3.reconciliation.reconciler import Reconciler
 from apex3.reconciliation.state_machine import PositionPhase, StateMachine
 from apex3.strategy.accounting import build_session_pnl
 from apex3.strategy.regime import MarketRegime, evaluate_market_regime
-from apex3.strategy.risk import cash_equity_base, compute_dynamic_max_slots, evaluate_portfolio_risk
+from apex3.strategy.risk import (
+    cash_equity_base,
+    compute_dynamic_max_slots,
+    evaluate_portfolio_risk,
+    verified_option_stop_price,
+)
 from apex3.strategy.schedule import SessionScheduler, SessionState
 from apex3.strategy.signal import build_opening_range, evaluate_signal, validate_late_start_signal
 from apex3.strategy.sizer import size_position
@@ -287,7 +292,11 @@ class StrategyEngine:
 
     def _reconcile_entering_option(self, ent_pos, entry_state, now: datetime) -> None:
         """Reconcile a pending NFO option BUY entry (optimistic reprice + catastrophic SL on fill)."""
-        from apex3.strategy.options_resolver import compute_catastrophic_option_sl
+        from apex3.strategy.options_resolver import (
+            OptionContractSpec,
+            compute_catastrophic_option_sl,
+            estimate_option_stop_risk,
+        )
         opt_cfg = self.config.options
         tick = 0.05
         try:
@@ -334,6 +343,7 @@ class StrategyEngine:
                 lower_circuit=lower_c,
             )
             ent_pos.catastrophic_sl_price = cat_trig
+            ent_pos.pending_stop_limit_price = cat_lim
             ent_pos.initial_stop_price = cat_trig
             ent_pos.current_stop_price = cat_trig
 
@@ -443,9 +453,51 @@ class StrategyEngine:
                         sprd_pct = ((opt_q.ask - opt_q.bid) / mid * 100.0) if mid > 0 else 999.0
                         if sprd_pct <= opt_cfg.max_option_spread_pct:
                             new_lim = ceil_to_tick(opt_q.ask + tick, tick=tick)
-                            self.broker.modify_order(ent_pos.entry_order_id, price=new_lim)
-                            ent_pos.average_entry = new_lim
-                            logger.info("Repriced optimistic option entry %s to live ask+1t (%.2f)", ent_pos.symbol, new_lim)
+                            approved_risk = max(0.0, float(getattr(ent_pos, "approved_entry_risk_inr", 0.0) or 0.0))
+                            quantity = int(getattr(ent_pos, "requested_quantity", 0) or ent_pos.quantity or 0)
+                            try:
+                                current_equity = cash_equity_base(self.broker.get_margins())
+                            except Exception:
+                                current_equity = 0.0
+                            current_trade_budget = current_equity * self.config.risk.risk_per_trade_pct / 100.0
+                            risk_ceiling = min(approved_risk, current_trade_budget)
+                            lower_circuit = float(getattr(inst, "lower_circuit", 0.0) or 0.0) if inst else 0.0
+                            risk_contract = OptionContractSpec(
+                                underlying=ent_pos.underlying_symbol or ent_pos.symbol,
+                                expiry_date=now.date(),
+                                strike=float(getattr(ent_pos, "strike", 0.0) or 0.0),
+                                option_type=getattr(ent_pos, "option_type", "CE") or "CE",
+                                lot_size=max(1, int(getattr(ent_pos, "lot_size", 1) or 1)),
+                                tick_size=tick,
+                                zerodha_symbol=ent_pos.symbol,
+                            )
+                            repriced_risk = estimate_option_stop_risk(
+                                entry_premium=new_lim,
+                                quantity=quantity,
+                                contract=risk_contract,
+                                opt_cfg=opt_cfg,
+                                costs=self.config.costs,
+                                lower_circuit=lower_circuit,
+                            )
+                            if quantity > 0 and risk_ceiling > 0 and repriced_risk <= risk_ceiling:
+                                self.broker.modify_order(ent_pos.entry_order_id, price=new_lim)
+                                ent_pos.average_entry = new_lim
+                                cat_trig, cat_lim = compute_catastrophic_option_sl(
+                                    entry_premium=new_lim,
+                                    tick_size=tick,
+                                    opt_cfg=opt_cfg,
+                                    lower_circuit=lower_circuit,
+                                )
+                                ent_pos.catastrophic_sl_price = cat_trig
+                                ent_pos.pending_stop_limit_price = cat_lim
+                                logger.info("Repriced optimistic option entry %s to live ask+1t (%.2f; estimated risk Rs %.2f)", ent_pos.symbol, new_lim, repriced_risk)
+                            else:
+                                logger.warning(
+                                    "Skipped option entry reprice for %s: estimated risk Rs %.2f exceeds approved/current budget Rs %.2f",
+                                    ent_pos.symbol,
+                                    repriced_risk,
+                                    risk_ceiling,
+                                )
                 except Exception as rep_err:
                     logger.warning("Optimistic option entry reprice failed for %s: %s", ent_pos.symbol, rep_err)
 
@@ -827,6 +879,11 @@ class StrategyEngine:
         opt_prod = Product.NRML if opt_cfg.product == "NRML" else Product.MIS
         opt_qty = opt_sel.quantity
         opt_limit_px = opt_sel.entry_limit_price
+        planned_cat_trig, planned_cat_lim = compute_catastrophic_option_sl(
+            entry_premium=opt_limit_px,
+            tick_size=contract.tick_size,
+            opt_cfg=opt_cfg,
+        )
 
         # 4. Duplicate order / existing position idempotency guard on option contract
         tag = make_broker_tag(self.session_tag, sym, f"O{now.strftime('%H%M')}")
@@ -940,6 +997,9 @@ class StrategyEngine:
         managed.stop_modification_count = 0
         managed.entry_reprice_attempts = 0
         managed.entry_was_optimistic = opt_sel.is_optimistic_entry
+        managed.approved_entry_risk_inr = opt_sel.estimated_stop_risk_inr
+        managed.catastrophic_sl_price = planned_cat_trig
+        managed.pending_stop_limit_price = planned_cat_lim
         # Store exact spot anchors for Hybrid Spot-Triggered Exits & Trailing Stop
         managed.spot_entry_price = entry_price
         managed.spot_initial_stop = initial_stop
@@ -1001,7 +1061,7 @@ class StrategyEngine:
                 option_type=contract.option_type,
                 strike=contract.strike,
                 lot_size=contract.lot_size,
-                protective_stop_price=managed.catastrophic_sl_price,
+                protective_stop_price=managed.pending_stop_limit_price,
                 initial_stop_price=managed.catastrophic_sl_price,
                 is_protected=(managed.phase == PositionPhase.OPEN_PROTECTED),
                 strategy_tag=tag,
@@ -2329,7 +2389,7 @@ class StrategyEngine:
                     if (managed_pos and managed_pos.initial_stop_price > 0)
                     else position.initial_stop_price
                 )
-                if managed_pos and getattr(managed_pos, "is_option", False) and prot_stop > 0:
+                if managed_pos and getattr(managed_pos, "is_option", False):
                     protection = next(
                         (
                             order for order in broker_orders
@@ -2337,21 +2397,9 @@ class StrategyEngine:
                         ),
                         None,
                     )
-                    protection_request = getattr(protection, "request", None)
-                    if (
-                        protection_request is not None
-                        and getattr(protection_request, "order_type", None) == OrderType.SL
-                        and float(getattr(protection_request, "price", 0.0) or 0.0) > 0
-                    ):
-                        # Size against the broker's stop-limit fill price, below its trigger price.
-                        prot_stop = float(protection_request.price)
-                    else:
-                        # If the order snapshot is incomplete, retain the configured stop-limit buffer.
-                        buffer_pct = min(
-                            10.0,
-                            max(0.5, float(self.config.options.catastrophic_sl_limit_buffer_pct)),
-                        ) / 100.0
-                        prot_stop = max(0.05, floor_to_tick(prot_stop * (1.0 - buffer_pct), tick=0.05))
+                    # Use a broker-confirmed active stop covering the full position.
+                    # Otherwise risk accounting treats the long option as unprotected.
+                    prot_stop = verified_option_stop_price(protection, expected_quantity=qty)
                 risk_positions.append(
                     replace(
                         position,
@@ -2364,6 +2412,39 @@ class StrategyEngine:
                         realized_pnl=0.0,
                     )
                 )
+
+            # Count working option entries as portfolio risk and occupied slots
+            # until the broker confirms a fill or a terminal order state.
+            represented_symbols = {position.symbol for position in risk_positions}
+            for pending_option in self.state_machine.positions.values():
+                if (
+                    not getattr(pending_option, "is_option", False)
+                    or pending_option.phase != PositionPhase.ENTERING
+                    or pending_option.symbol in represented_symbols
+                ):
+                    continue
+                pending_qty = int(pending_option.requested_quantity or pending_option.quantity or 0)
+                pending_entry = float(pending_option.average_entry or 0.0)
+                if pending_qty <= 0 or pending_entry <= 0:
+                    continue
+                risk_positions.append(
+                    PositionState(
+                        symbol=pending_option.symbol,
+                        side=Side.BUY,
+                        quantity=pending_qty,
+                        average_entry=pending_entry,
+                        current_price=pending_entry,
+                        product=pending_option.product,
+                        exchange=pending_option.exchange,
+                        underlying_symbol=pending_option.underlying_symbol,
+                        option_type=pending_option.option_type,
+                        strike=pending_option.strike,
+                        lot_size=pending_option.lot_size,
+                        protective_stop_price=pending_option.pending_stop_limit_price,
+                        initial_stop_price=pending_option.catastrophic_sl_price,
+                    )
+                )
+                represented_symbols.add(pending_option.symbol)
 
             session_pnl = build_session_pnl(
                 trades=broker_trades,

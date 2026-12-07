@@ -13,11 +13,12 @@ liquidity, API outages, and execution slippage can exceed planned risk.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Optional
 
 from apex3.config import CostsConfig, LimitsConfig, OptionsConfig, RiskConfig
-from apex3.models import GateResult, GateStatus, MarginInfo, PositionState
+from apex3.models import GateResult, GateStatus, MarginInfo, OrderState, OrderStatus, OrderType, PositionState
 
 
 @dataclass(frozen=True)
@@ -88,16 +89,52 @@ def compute_dynamic_max_slots(
     return min(ceiling, scaled)
 
 
+def verified_option_stop_price(order: Optional[OrderState], expected_quantity: int) -> float:
+    """Return an option SL limit only when the broker confirms full-quantity protection is active."""
+    if order is None or expected_quantity <= 0:
+        return 0.0
+    if order.status not in (OrderStatus.TRIGGER_PENDING, OrderStatus.OPEN):
+        return 0.0
+
+    request = getattr(order, "request", None)
+    if request is None or getattr(request, "order_type", None) != OrderType.SL:
+        return 0.0
+    requested_quantity = int(getattr(request, "quantity", 0) or getattr(order, "quantity", 0) or 0)
+    filled_quantity = max(0, int(getattr(order, "filled_quantity", 0) or 0))
+    pending_quantity = max(0, int(getattr(order, "pending_quantity", 0) or 0))
+    if pending_quantity <= 0:
+        pending_quantity = max(0, requested_quantity - filled_quantity)
+    price = float(getattr(request, "price", 0.0) or 0.0)
+    if pending_quantity != expected_quantity or price <= 0.0:
+        return 0.0
+    return price
+
+
 def calculate_position_risk(position: PositionState, costs: Optional[CostsConfig] = None) -> float:
     """Calculate open stop-distance rupee risk for an existing position.
 
     Risk = Quantity * abs(Current_Stop - Average_Entry)
     If stop has trailed past entry into profit, risk is 0.0.
     """
-    if position.quantity <= 0 or position.protective_stop_price <= 0:
+    if position.quantity <= 0:
         return 0.0
 
     mult = max(1, int(getattr(position, "lot_multiplier", 1) or 1))
+    is_nfo = str(getattr(position, "exchange", "NSE") or "NSE").upper() == "NFO"
+    if position.protective_stop_price <= 0:
+        if not is_nfo:
+            return 0.0
+        if position.side.value != "BUY" or position.average_entry <= 0:
+            return math.inf
+        premium_risk = position.quantity * mult * position.average_entry
+        if costs is None:
+            return premium_risk
+        # If the option becomes worthless, include the full premium and the
+        # fixed brokerage/GST that would be charged if a closing order executes.
+        closing_brokerage = max(0.0, costs.option_brokerage_per_order)
+        closing_gst = closing_brokerage * max(0.0, costs.gst_pct) / 100.0
+        return premium_risk + closing_brokerage + closing_gst
+
     if position.side.value == "BUY":
         if position.protective_stop_price >= position.average_entry:
             return 0.0  # Stop has locked profit / break-even
@@ -107,7 +144,7 @@ def calculate_position_risk(position: PositionState, costs: Optional[CostsConfig
             return 0.0  # Short stop locked profit / break-even
         gross_risk = position.quantity * mult * (position.protective_stop_price - position.average_entry)
 
-    if costs is None or str(getattr(position, "exchange", "NSE") or "NSE").upper() != "NFO":
+    if costs is None or not is_nfo:
         return gross_risk
 
     closing_side = "SELL" if position.side.value == "BUY" else "BUY"
