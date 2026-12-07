@@ -170,6 +170,10 @@ costs:
   gst_pct: 18.0
   sebi_turnover_pct: 0.0001
   stamp_duty_pct: 0.003
+  option_brokerage_per_order: 20.0
+  option_stt_sell_pct: 0.15
+  option_exchange_txn_pct: 0.03553
+  option_stamp_duty_buy_pct: 0.003
 
 journal:
   db_path: "apex3_journal.db"
@@ -205,7 +209,7 @@ options:
   min_capital_floor_inr: 10000.0      # Halt new option entries if cash equity falls below Rs 10,000
   capital_per_slot_inr: 35000.0       # Dynamic slot step (Rs 35k-69k -> 1 slot; Rs 70k+ -> 2 slots)
   max_capital_per_trade_inr: 45000.0    # Max 1-lot premium outlay per trade
-  daily_loss_limit_inr: 7500.0          # Hard daily loss cap (~2 max 1R option stop-losses)
+  daily_loss_limit_inr: 240.0           # Hard cap for the ₹15,000 base account; risk percentage may impose a lower cap
   # Hybrid Spot-Triggered Exit + Catastrophic Broker Option SL
   catastrophic_sl_pct: 35.0             # Broker-resting SL on option premium (-35% crash/disconnect safety net)
   catastrophic_sl_limit_buffer_pct: 3.0 # 3% SL-limit buffer so catastrophic SL fills through volatility spikes

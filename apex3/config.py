@@ -175,7 +175,7 @@ class OptionsConfig:
     min_capital_floor_inr: float = 10_000.0   # Halt new option entries if cash equity falls below floor
     capital_per_slot_inr: float = 35_000.0    # Dynamic slot scaling step for NFO option buying
     max_capital_per_trade_inr: float = 45_000.0 # Cap single-lot premium outlay per trade
-    daily_loss_limit_inr: float = 7_500.0       # Hard daily loss stop across option trades (~2 max 1R losses on Rs 1L)
+    daily_loss_limit_inr: float = 240.0         # Hard INR ceiling; risk percentage imposes a lower cap for smaller accounts
     # Hybrid Spot-Triggered Exits + Catastrophic Broker Option SL
     catastrophic_sl_pct: float = 35.0           # Broker resting SL on option premium (-35% safety net against VM/net drop)
     catastrophic_sl_limit_buffer_pct: float = 3.0  # Wider SL-limit buffer (3%) so option SL fills through spikes
@@ -285,6 +285,10 @@ class CostsConfig:
     gst_pct: float = 18.0
     sebi_turnover_pct: float = 0.0001
     stamp_duty_pct: float = 0.003
+    option_brokerage_per_order: float = 20.0
+    option_stt_sell_pct: float = 0.15
+    option_exchange_txn_pct: float = 0.03553
+    option_stamp_duty_buy_pct: float = 0.003
 
 
 @dataclass(frozen=True)
@@ -710,6 +714,10 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
             gst_pct=float(costs_raw.get("gst_pct", 18.0)),
             sebi_turnover_pct=float(costs_raw.get("sebi_turnover_pct", 0.0001)),
             stamp_duty_pct=float(costs_raw.get("stamp_duty_pct", 0.003)),
+            option_brokerage_per_order=float(costs_raw.get("option_brokerage_per_order", 20.0)),
+            option_stt_sell_pct=float(costs_raw.get("option_stt_sell_pct", 0.15)),
+            option_exchange_txn_pct=float(costs_raw.get("option_exchange_txn_pct", 0.03553)),
+            option_stamp_duty_buy_pct=float(costs_raw.get("option_stamp_duty_buy_pct", 0.003)),
         ),
         journal=JournalConfig(
             db_path=str(journal_raw.get("db_path", "apex3_journal.db")),
@@ -763,7 +771,7 @@ def _parse_options_config(opt_raw: dict) -> OptionsConfig:
         min_capital_floor_inr=float(opt_raw.get("min_capital_floor_inr", 10_000.0)),
         capital_per_slot_inr=float(opt_raw.get("capital_per_slot_inr", 35_000.0)),
         max_capital_per_trade_inr=float(opt_raw.get("max_capital_per_trade_inr", 45_000.0)),
-        daily_loss_limit_inr=float(opt_raw.get("daily_loss_limit_inr", 7_500.0)),
+        daily_loss_limit_inr=float(opt_raw.get("daily_loss_limit_inr", 240.0)),
         catastrophic_sl_pct=float(opt_raw.get("catastrophic_sl_pct", 35.0)),
         catastrophic_sl_limit_buffer_pct=float(opt_raw.get("catastrophic_sl_limit_buffer_pct", 3.0)),
         exit_limit_buffer_pct=float(opt_raw.get("exit_limit_buffer_pct", 1.00)),

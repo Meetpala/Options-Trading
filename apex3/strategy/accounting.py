@@ -110,29 +110,53 @@ def _calculate_estimated_charges(
 ) -> float:
     """Estimate intraday charges by executed order, including partial executions."""
     order_turnover: dict[str, float] = defaultdict(float)
+    order_exchange: dict[str, str] = {}
     buy_turnover = 0.0
     sell_turnover = 0.0
+    nfo_buy_turnover = 0.0
+    nfo_sell_turnover = 0.0
 
     for fill in fills:
         order_id = str(fill["order_id"])
         side = _side(fill["side"])
+        exchange = str(fill.get("exchange", "NSE") or "NSE").upper()
         turnover = float(fill["price"]) * int(fill["quantity"])
         order_turnover[order_id] += turnover
+        order_exchange[order_id] = exchange
         if side == Side.BUY:
             buy_turnover += turnover
+            if exchange == "NFO":
+                nfo_buy_turnover += turnover
         else:
             sell_turnover += turnover
+            if exchange == "NFO":
+                nfo_sell_turnover += turnover
 
     brokerage = sum(
-        min(costs.brokerage_per_order, turnover * 0.0003)
+        costs.option_brokerage_per_order
+        if order_exchange.get(order_id) == "NFO"
+        else min(costs.brokerage_per_order, turnover * 0.0003)
         for order_id, turnover in order_turnover.items()
     )
     total_turnover = buy_turnover + sell_turnover
-    stt = sell_turnover * costs.stt_pct / 100.0
-    exchange_txn = total_turnover * costs.exchange_txn_pct / 100.0
+    non_nfo_buy_turnover = buy_turnover - nfo_buy_turnover
+    non_nfo_sell_turnover = sell_turnover - nfo_sell_turnover
+    nfo_turnover = nfo_buy_turnover + nfo_sell_turnover
+    non_nfo_turnover = non_nfo_buy_turnover + non_nfo_sell_turnover
+    stt = (
+        nfo_sell_turnover * costs.option_stt_sell_pct / 100.0
+        + non_nfo_sell_turnover * costs.stt_pct / 100.0
+    )
+    exchange_txn = (
+        nfo_turnover * costs.option_exchange_txn_pct / 100.0
+        + non_nfo_turnover * costs.exchange_txn_pct / 100.0
+    )
     sebi = total_turnover * costs.sebi_turnover_pct / 100.0
     gst = (brokerage + exchange_txn + sebi) * costs.gst_pct / 100.0
-    stamp_duty = buy_turnover * costs.stamp_duty_pct / 100.0
+    stamp_duty = (
+        nfo_buy_turnover * costs.option_stamp_duty_buy_pct / 100.0
+        + non_nfo_buy_turnover * costs.stamp_duty_pct / 100.0
+    )
     return round(brokerage + stt + exchange_txn + sebi + gst + stamp_duty, 2)
 
 
@@ -140,12 +164,16 @@ def _estimate_closing_charge(position: PositionState, costs: CostsConfig) -> flo
     """Include the expected fee for closing an open MIS position."""
     side = Side.SELL if position.side == Side.BUY else Side.BUY
     turnover = position.current_price * position.quantity
-    brokerage = min(costs.brokerage_per_order, turnover * 0.0003)
-    stt = turnover * costs.stt_pct / 100.0 if side == Side.SELL else 0.0
-    exchange_txn = turnover * costs.exchange_txn_pct / 100.0
+    is_nfo = str(getattr(position, "exchange", "NSE") or "NSE").upper() == "NFO"
+    brokerage = costs.option_brokerage_per_order if is_nfo else min(costs.brokerage_per_order, turnover * 0.0003)
+    stt_pct = costs.option_stt_sell_pct if is_nfo else costs.stt_pct
+    exchange_txn_pct = costs.option_exchange_txn_pct if is_nfo else costs.exchange_txn_pct
+    stamp_pct = costs.option_stamp_duty_buy_pct if is_nfo else costs.stamp_duty_pct
+    stt = turnover * stt_pct / 100.0 if side == Side.SELL else 0.0
+    exchange_txn = turnover * exchange_txn_pct / 100.0
     sebi = turnover * costs.sebi_turnover_pct / 100.0
     gst = (brokerage + exchange_txn + sebi) * costs.gst_pct / 100.0
-    stamp_duty = turnover * costs.stamp_duty_pct / 100.0 if side == Side.BUY else 0.0
+    stamp_duty = turnover * stamp_pct / 100.0 if side == Side.BUY else 0.0
     return brokerage + stt + exchange_txn + sebi + gst + stamp_duty
 
 
@@ -204,6 +232,7 @@ def build_session_pnl(
             "order_id": order_id,
             "trade_id": trade_id,
             "symbol": str(trade.get("symbol") or order.request.symbol),
+            "exchange": str(getattr(order.request, "exchange", "NSE") or "NSE").upper(),
             "side": fill_side,
             "quantity": int(trade.get("quantity", 0)),
             "price": float(trade.get("price", 0.0)),

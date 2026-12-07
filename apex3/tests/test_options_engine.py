@@ -16,13 +16,16 @@ Verifies:
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 import pytest
 
 from apex3.broker.paper import PaperBroker
-from apex3.config import OptionsConfig, load_config
+from apex3.config import CostsConfig, OptionsConfig, load_config
 from apex3.journal.sqlite_journal import Journal
+from apex3.strategy.accounting import build_session_pnl
+from apex3.strategy.risk import calculate_position_risk
 from apex3.models import (
     Candle,
     Decision,
@@ -43,6 +46,7 @@ from apex3.strategy.options_resolver import (
     OptionContractSpec,
     compute_catastrophic_option_sl,
     compute_optimistic_entry_price,
+    estimate_option_stop_risk,
     evaluate_option_liquidity,
     format_angel_monthly_symbol,
     format_zerodha_monthly_symbol,
@@ -251,6 +255,182 @@ def test_smart_depth_selector_rejects_non_fno_and_thin_depth():
     assert sel_thin.reason_code == "OPTION_THIN_DEPTH"
 
 
+def test_option_liquidity_fails_closed_when_depth_is_missing():
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    contract = OptionContractSpec(
+        underlying="TRENT", expiry_date=date(2026, 12, 29), strike=3000.0,
+        option_type="CE", lot_size=225, zerodha_symbol="TRENT26DEC3000CE",
+    )
+    quote = Quote(
+        symbol=contract.zerodha_symbol, exchange="NFO", last_price=100.0,
+        bid=99.60, ask=100.40, volume=100_000, open_interest=80_000,
+        timestamp=now, is_fresh=True,
+    )
+
+    passed, code, *_ = evaluate_option_liquidity(
+        contract, quote, OptionsConfig(enabled=True), available_margin=50_000.0,
+    )
+
+    assert passed is False
+    assert code == "OPTION_MISSING_DEPTH"
+
+
+def test_option_stop_risk_includes_worst_stop_limit_and_round_trip_fees():
+    contract = OptionContractSpec(
+        underlying="TRENT", expiry_date=date(2026, 12, 29), strike=3000.0,
+        option_type="CE", lot_size=225, tick_size=0.05,
+        zerodha_symbol="TRENT26DEC3000CE",
+    )
+
+    risk = estimate_option_stop_risk(
+        entry_premium=100.0,
+        quantity=225,
+        contract=contract,
+        opt_cfg=OptionsConfig(catastrophic_sl_pct=35.0, catastrophic_sl_limit_buffer_pct=3.0),
+        costs=CostsConfig(option_stt_sell_pct=0.15, option_exchange_txn_pct=0.03553),
+    )
+
+    # ₹8,313.75 stop loss to the SL-limit price plus ₹84.58 estimated option charges.
+    assert risk == pytest.approx(8_398.33, abs=0.01)
+
+
+def test_session_pnl_uses_nfo_option_fees_for_option_fills():
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    buy_request = OrderRequest(
+        symbol="TRENT26DEC3000CE", exchange="NFO", side=Side.BUY,
+        quantity=225, price=100.0, product=Product.NRML,
+        order_type=OrderType.LIMIT, tag="APEX3_TRENT_E1", strategy_id="APEX3",
+    )
+    sell_request = OrderRequest(
+        symbol="TRENT26DEC3000CE", exchange="NFO", side=Side.SELL,
+        quantity=225, price=63.05, product=Product.NRML,
+        order_type=OrderType.LIMIT, tag="APEX3_TRENT_X1", strategy_id="APEX3",
+    )
+    orders = [
+        OrderState(order_id="BUY1", status=OrderStatus.COMPLETE, request=buy_request),
+        OrderState(order_id="SELL1", status=OrderStatus.COMPLETE, request=sell_request),
+    ]
+    trades = [
+        {"trade_id": "T1", "order_id": "BUY1", "symbol": buy_request.symbol, "side": "BUY", "quantity": 225, "price": 100.0, "timestamp": now.isoformat()},
+        {"trade_id": "T2", "order_id": "SELL1", "symbol": sell_request.symbol, "side": "SELL", "quantity": 225, "price": 63.05, "timestamp": now.isoformat()},
+    ]
+
+    result = build_session_pnl(
+        trades=trades, orders=orders, open_positions=[], session_tag="APEX3",
+        session_date=now.date(), costs=CostsConfig(),
+    )
+
+    assert result.estimated_charges == pytest.approx(84.58, abs=0.01)
+
+
+def test_open_option_risk_includes_expected_closing_fee():
+    position = PositionState(
+        symbol="TRENT26DEC3000CE", side=Side.BUY, quantity=225,
+        average_entry=100.0, current_price=90.0,
+        protective_stop_price=63.05, exchange="NFO",
+    )
+
+    risk = calculate_position_risk(position, CostsConfig())
+
+    # ₹8,313.75 gross risk to the SL-limit plus ₹50.84 expected exit charges.
+    assert risk == pytest.approx(8_364.59, abs=0.01)
+
+
+def test_option_selector_rejects_lot_that_exceeds_trade_risk_budget():
+    broker = PaperBroker(starting_margin=100_000.0)
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    contract = OptionContractSpec(
+        underlying="TRENT", expiry_date=date(2026, 12, 29), strike=3000.0,
+        option_type="CE", lot_size=225, tick_size=0.05,
+        zerodha_symbol="TRENT26DEC3000CE",
+    )
+    broker.register_nfo_contracts("TRENT", [contract])
+    broker.set_quote(Quote(
+        symbol=contract.zerodha_symbol, exchange="NFO", last_price=100.0,
+        bid=99.60, ask=100.40, volume=100_000, open_interest=80_000,
+        total_bid_qty=2_250, total_ask_qty=2_250, timestamp=now, is_fresh=True,
+    ))
+
+    selection = select_liquid_option_contract(
+        broker=broker, underlying="TRENT", spot_side=Side.BUY, spot_price=3000.0,
+        today=now.date(), opt_cfg=OptionsConfig(enabled=True), available_margin=50_000.0,
+        max_loss_per_trade_inr=120.0, costs=CostsConfig(),
+    )
+
+    assert selection.is_valid is False
+    assert selection.reason_code == "OPTION_RISK_CAP_EXCEEDED"
+
+
+def test_option_selector_reduces_lot_count_to_fit_risk_budget():
+    broker = PaperBroker(starting_margin=100_000.0)
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    contract = OptionContractSpec(
+        underlying="TRENT", expiry_date=date(2026, 12, 29), strike=3000.0,
+        option_type="CE", lot_size=225, tick_size=0.05,
+        zerodha_symbol="TRENT26DEC3000CE",
+    )
+    broker.register_nfo_contracts("TRENT", [contract])
+    broker.set_quote(Quote(
+        symbol=contract.zerodha_symbol, exchange="NFO", last_price=100.0,
+        bid=99.60, ask=100.40, volume=100_000, open_interest=80_000,
+        total_bid_qty=2_250, total_ask_qty=2_250, timestamp=now, is_fresh=True,
+    ))
+
+    selection = select_liquid_option_contract(
+        broker=broker, underlying="TRENT", spot_side=Side.BUY, spot_price=3000.0,
+        today=now.date(),
+        opt_cfg=OptionsConfig(enabled=True, lots_per_trade=2, max_capital_per_trade_inr=50_000.0),
+        available_margin=50_000.0,
+        max_loss_per_trade_inr=9_000.0,
+        costs=CostsConfig(),
+    )
+
+    assert selection.is_valid is True
+    assert selection.quantity == 225
+    # The chosen tight-spread entry is ask + one tick (₹100.45), not the ₹100 LTP.
+    assert selection.estimated_stop_risk_inr == pytest.approx(8_454.71, abs=0.01)
+
+
+def test_option_entry_respects_combined_open_risk_cap(tmp_path):
+    cfg = load_config()
+    cfg.options = OptionsConfig(enabled=True, exchange="NFO", product="NRML", lots_per_trade=1)
+    broker = PaperBroker(starting_margin=70_000.0)
+    journal = Journal(db_path=str(tmp_path / "option_combined_risk.db"))
+    engine = StrategyEngine(config=cfg, broker=broker, journal=journal)
+
+    now = datetime(2026, 11, 18, 10, 15, tzinfo=IST)
+    contract = OptionContractSpec(
+        underlying="TRENT", expiry_date=date(2026, 12, 29), strike=100.0,
+        option_type="CE", lot_size=1, tick_size=0.05,
+        zerodha_symbol="TRENT26DEC100CE",
+    )
+    broker.register_nfo_contracts("TRENT", [contract])
+    broker.set_quote(Quote(
+        symbol=contract.zerodha_symbol, exchange="NFO", last_price=5.0,
+        bid=4.95, ask=5.05, volume=10_000, open_interest=10_000,
+        total_bid_qty=10, total_ask_qty=10, timestamp=now, is_fresh=True,
+    ))
+    existing_position = PositionState(
+        symbol="OLD_OPTION", side=Side.BUY, quantity=11, average_entry=100.0,
+        current_price=100.0, protective_stop_price=0.05,
+        product=Product.NRML, exchange="NFO",
+    )
+    decisions = []
+
+    accepted = engine._submit_option_entry(
+        sym="TRENT", side=Side.BUY, sig=SimpleNamespace(gates=[], decision=Decision.PROPOSED_LONG),
+        entry_price=100.0, initial_stop=99.0, atr_val=1.0, spot_tick=0.05,
+        session_date=now.date(), now=now, margin_info=broker.get_margins(),
+        session_pnl=SimpleNamespace(net_pnl=0.0, realized_pnl=0.0, estimated_charges=0.0),
+        broker_orders=[], broker_positions=[], risk_positions=[existing_position],
+        completed_stock_candles=[], decisions=decisions,
+    )
+
+    assert accepted is False
+    assert decisions[-1].reason_codes == ["PORTFOLIO_RISK_LIMIT_BREACHED"]
+    assert broker.get_orders() == []
+
+
 # =============================================================================
 # 2. End-to-End Integration Tests: Bull CE, Bear PE, Spot Trail, Target & EOD
 # =============================================================================
@@ -269,7 +449,8 @@ def test_e2e_bull_ce_entry_catastrophic_sl_spot_trail_and_target_exit(tmp_path):
         spot_trail_atr_mult=1.5,
     )
 
-    broker = PaperBroker(starting_margin=100_000.0)
+    # Preserve the production 0.8% risk rule while giving the synthetic test lot room to fit.
+    broker = PaperBroker(starting_margin=1_500_000.0)
     journal = Journal(db_path=str(tmp_path / "opt_bull.db"))
     engine = StrategyEngine(config=cfg, broker=broker, journal=journal)
     engine.set_manual_symbols(["TRENT"])
@@ -353,7 +534,8 @@ def test_e2e_bear_pe_buy_order_and_spot_stop_loss_exit(tmp_path):
     cfg = load_config()
     cfg.options = OptionsConfig(enabled=True, exchange="NFO", product="NRML", lots_per_trade=1)
 
-    broker = PaperBroker(starting_margin=100_000.0)
+    # Preserve the production 0.8% risk rule while giving the synthetic test lot room to fit.
+    broker = PaperBroker(starting_margin=1_500_000.0)
     journal = Journal(db_path=str(tmp_path / "opt_bear.db"))
     engine = StrategyEngine(config=cfg, broker=broker, journal=journal)
     engine.set_manual_symbols(["JSWSTEEL"])
@@ -453,7 +635,8 @@ def test_late_start_0950_retries_after_initial_stale_quote_and_executes_option(t
     """Bug #3 fix: Starting at 09:50 with a transient stale quote on tick 1 must NOT permanently skip catch-up."""
     cfg = load_config()
     cfg.options = OptionsConfig(enabled=True, exchange="NFO", product="NRML", lots_per_trade=1)
-    broker = PaperBroker(starting_margin=100_000.0)
+    # Preserve the production 0.8% risk rule while giving the synthetic test lot room to fit.
+    broker = PaperBroker(starting_margin=1_500_000.0)
     journal = Journal(db_path=str(tmp_path / "opt_late.db"))
     engine = StrategyEngine(config=cfg, broker=broker, journal=journal)
     engine.set_manual_symbols(["HINDALCO"])

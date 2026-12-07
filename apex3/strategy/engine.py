@@ -750,6 +750,24 @@ class StrategyEngine:
 
         # 2. Check usable cash margin (after 5% safety reserve)
         usable_cash = compute_usable_margin(margin_info, self.config.limits.safety_reserve_pct)
+        account_equity = cash_equity_base(margin_info)
+        max_trade_loss = account_equity * (self.config.risk.risk_per_trade_pct / 100.0)
+        if usable_cash <= 0 or max_trade_loss <= 0:
+            decisions.append(
+                StrategyDecision(
+                    decision=Decision.WAIT,
+                    symbol=sym,
+                    side=side,
+                    timestamp_ist=now,
+                    reason_codes=[
+                        "OPTION_RISK_BUDGET_UNAVAILABLE"
+                        if max_trade_loss <= 0
+                        else "OPTION_MARGIN_UNAVAILABLE"
+                    ],
+                    explanation="Option entry blocked because verified cash or the per-trade risk budget is unavailable",
+                )
+            )
+            return False
 
         # 3. Live F&O Eligibility + 5-Level Market Depth ATM Strike Selection
         opt_sel = select_liquid_option_contract(
@@ -760,6 +778,8 @@ class StrategyEngine:
             today=session_date,
             opt_cfg=opt_cfg,
             available_margin=usable_cash,
+            max_loss_per_trade_inr=max_trade_loss,
+            costs=self.config.costs,
         )
         if not opt_sel.is_valid or opt_sel.contract is None:
             decisions.append(
@@ -771,6 +791,32 @@ class StrategyEngine:
                     reason_codes=[opt_sel.reason_code or "OPTION_LIQUIDITY_REJECTED"],
                     explanation=opt_sel.explanation,
                     gates=sig.gates,
+                )
+            )
+            return False
+
+        option_risk_status = evaluate_portfolio_risk(
+            open_positions=risk_positions,
+            margin_info=margin_info,
+            proposed_trade_risk_rupees=opt_sel.estimated_stop_risk_inr,
+            limits_config=self.config.limits,
+            risk_config=self.config.risk,
+            additional_realized_pnl=float(getattr(session_pnl, "realized_pnl", 0.0) or 0.0),
+            estimated_charges=float(getattr(session_pnl, "estimated_charges", 0.0) or 0.0),
+            is_options_mode=True,
+            options_config=opt_cfg,
+            costs=self.config.costs,
+        )
+        if not option_risk_status.can_open_new_trade:
+            decisions.append(
+                StrategyDecision(
+                    decision=Decision.WAIT,
+                    symbol=sym,
+                    side=side,
+                    timestamp_ist=now,
+                    reason_codes=["PORTFOLIO_RISK_LIMIT_BREACHED"],
+                    explanation=f"Option portfolio risk check rejected entry: {option_risk_status.gate.reason}",
+                    gates=[option_risk_status.gate],
                 )
             )
             return False
@@ -974,7 +1020,7 @@ class StrategyEngine:
                 quantity=actual_qty,
                 entry_limit=actual_prem,
                 initial_stop=initial_stop,
-                risk_rupees=round(actual_prem * actual_qty * (opt_cfg.catastrophic_sl_pct / 100.0), 2),
+                risk_rupees=opt_sel.estimated_stop_risk_inr,
                 estimated_margin=opt_sel.capital_required,
                 max_notional=opt_sel.capital_required,
                 broker_action=broker_action,
@@ -2283,6 +2329,29 @@ class StrategyEngine:
                     if (managed_pos and managed_pos.initial_stop_price > 0)
                     else position.initial_stop_price
                 )
+                if managed_pos and getattr(managed_pos, "is_option", False) and prot_stop > 0:
+                    protection = next(
+                        (
+                            order for order in broker_orders
+                            if str(getattr(order, "order_id", "")) == str(managed_pos.protective_order_id)
+                        ),
+                        None,
+                    )
+                    protection_request = getattr(protection, "request", None)
+                    if (
+                        protection_request is not None
+                        and getattr(protection_request, "order_type", None) == OrderType.SL
+                        and float(getattr(protection_request, "price", 0.0) or 0.0) > 0
+                    ):
+                        # Size against the broker's stop-limit fill price, below its trigger price.
+                        prot_stop = float(protection_request.price)
+                    else:
+                        # If the order snapshot is incomplete, retain the configured stop-limit buffer.
+                        buffer_pct = min(
+                            10.0,
+                            max(0.5, float(self.config.options.catastrophic_sl_limit_buffer_pct)),
+                        ) / 100.0
+                        prot_stop = max(0.05, floor_to_tick(prot_stop * (1.0 - buffer_pct), tick=0.05))
                 risk_positions.append(
                     replace(
                         position,
@@ -2323,6 +2392,7 @@ class StrategyEngine:
                 min_capital_floor_override=active_floor,
                 is_options_mode=is_opt_mode,
                 options_config=self.config.options,
+                costs=self.config.costs,
             )
             raw_slots = getattr(daily_risk_status, "effective_max_slots", None)
             effective_max_slots = (
@@ -2370,8 +2440,8 @@ class StrategyEngine:
             and self.config.options.daily_loss_limit_inr > 0
             and session_pnl.net_pnl <= -abs(self.config.options.daily_loss_limit_inr)
         )
-        eq_daily_breached = (not self._is_options_mode()) and daily_risk_status.is_daily_loss_breached
-        if opt_daily_breached or eq_daily_breached:
+        pct_daily_breached = daily_risk_status.is_daily_loss_breached
+        if opt_daily_breached or pct_daily_breached:
             self._daily_loss_halt_date = session_date
             self.is_paused = True
             self.pause_reason = "DAILY_LOSS_LIMIT_BREACHED"

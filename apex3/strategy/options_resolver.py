@@ -18,11 +18,12 @@ Solves real-market NSE Stock Option execution challenges:
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Optional
 
-from apex3.config import OptionsConfig
+from apex3.config import CostsConfig, OptionsConfig
 from apex3.models import Quote, Side
 from apex3.strategy.trail import ceil_to_tick, floor_to_tick, round_to_tick
 
@@ -56,6 +57,8 @@ class OptionSelectionResult:
     spread_pct: float = 999.0
     capital_required: float = 0.0
     quantity: int = 0
+    estimated_stop_risk_inr: float = 0.0
+    risk_budget_inr: float = 0.0
     reason_code: str = ""
     explanation: str = ""
 
@@ -165,6 +168,45 @@ def compute_catastrophic_option_sl(
     return trigger, limit
 
 
+def estimate_option_stop_risk(
+    entry_premium: float,
+    quantity: int,
+    contract: OptionContractSpec,
+    opt_cfg: OptionsConfig,
+    costs: CostsConfig,
+    lower_circuit: float = 0.0,
+) -> float:
+    """Estimate one option position's loss at the broker SL-limit plus round-trip charges.
+
+    This is a sizing estimate, not a guaranteed maximum loss: a stop-limit can remain
+    unfilled during a gap or a locked circuit.
+    """
+    if entry_premium <= 0 or quantity <= 0 or contract.lot_size <= 0:
+        return math.inf
+
+    _, stop_limit = compute_catastrophic_option_sl(
+        entry_premium=entry_premium,
+        tick_size=contract.tick_size,
+        opt_cfg=opt_cfg,
+        lower_circuit=lower_circuit,
+    )
+    if stop_limit <= 0 or stop_limit >= entry_premium:
+        return math.inf
+
+    buy_turnover = entry_premium * quantity
+    sell_turnover = stop_limit * quantity
+    total_turnover = buy_turnover + sell_turnover
+
+    brokerage = 2.0 * max(0.0, costs.option_brokerage_per_order)
+    stt = sell_turnover * max(0.0, costs.option_stt_sell_pct) / 100.0
+    exchange_txn = total_turnover * max(0.0, costs.option_exchange_txn_pct) / 100.0
+    sebi = total_turnover * max(0.0, costs.sebi_turnover_pct) / 100.0
+    gst = (brokerage + exchange_txn + sebi) * max(0.0, costs.gst_pct) / 100.0
+    stamp = buy_turnover * max(0.0, costs.option_stamp_duty_buy_pct) / 100.0
+    gross_stop_loss = (entry_premium - stop_limit) * quantity
+    return round(gross_stop_loss + brokerage + stt + exchange_txn + sebi + gst + stamp, 2)
+
+
 def evaluate_option_liquidity(
     contract: OptionContractSpec,
     quote: Optional[Quote],
@@ -204,14 +246,15 @@ def evaluate_option_liquidity(
             False,
         )
 
-    # 5-level Market Depth quantity check (ensures entry AND exit fill cleanly)
-    lot = max(1, contract.lot_size)
-    qty_needed = lot * max(1, opt_cfg.lots_per_trade)
-    min_depth_qty = max(qty_needed, lot * max(1, opt_cfg.min_depth_lots))
+    # 5-level Market Depth quantity check (ensures entry AND exit have displayed liquidity)
+    lot = int(contract.lot_size)
+    if lot <= 0:
+        return False, "OPTION_INVALID_LOT_SIZE", f"Invalid lot size for {contract.zerodha_symbol}", spread_pct, 0.0, False
+    qty_needed = lot
+    min_depth_qty = lot * max(1, opt_cfg.min_depth_lots)
 
     total_bid_qty = int(getattr(quote, "total_bid_qty", 0) or getattr(quote, "bid_qty", 0) or 0)
     total_ask_qty = int(getattr(quote, "total_ask_qty", 0) or getattr(quote, "ask_qty", 0) or 0)
-    # Only enforce depth quantity if feed reports non-zero depth quantities (e.g., Angel FULL / live Kite depth)
     if total_bid_qty > 0 or total_ask_qty > 0:
         if total_bid_qty < min_depth_qty or total_ask_qty < min_depth_qty:
             return (
@@ -222,6 +265,15 @@ def evaluate_option_liquidity(
                 0.0,
                 False,
             )
+    else:
+        return (
+            False,
+            "OPTION_MISSING_DEPTH",
+            f"{contract.zerodha_symbol} has no usable two-sided order-book quantity",
+            spread_pct,
+            0.0,
+            False,
+        )
 
     # Activity gate: volume or OI must prove active market making (blocks Vol=0, OI=0 dead strikes)
     vol = int(getattr(quote, "volume", 0) or 0)
@@ -270,6 +322,8 @@ def select_liquid_option_contract(
     today: date,
     opt_cfg: OptionsConfig,
     available_margin: float,
+    max_loss_per_trade_inr: Optional[float] = None,
+    costs: Optional[CostsConfig] = None,
 ) -> OptionSelectionResult:
     """Resolve active NFO contracts for `underlying`, inspect live market depth, and pick the best liquid ATM strike.
 
@@ -280,6 +334,19 @@ def select_liquid_option_contract(
     - Dynamically compares current-month vs next-month live depth when DTE is in [min_dte, rollover_compare_dte].
     """
     opt_type = "CE" if spot_side == Side.BUY else "PE"
+    fee_cfg = costs or CostsConfig()
+    if max_loss_per_trade_inr is not None and max_loss_per_trade_inr <= 0:
+        return OptionSelectionResult(
+            is_valid=False,
+            reason_code="OPTION_RISK_BUDGET_UNAVAILABLE",
+            explanation="No positive per-trade loss budget is available; option entry blocked",
+        )
+    if available_margin <= 0:
+        return OptionSelectionResult(
+            is_valid=False,
+            reason_code="OPTION_MARGIN_UNAVAILABLE",
+            explanation="Usable cash/margin is unavailable; option entry blocked",
+        )
 
     # 1. Fetch available NFO option contracts from broker (Hybrid/Kite/Angel/Paper)
     if not hasattr(broker, "get_nfo_option_contracts"):
@@ -382,7 +449,7 @@ def select_liquid_option_contract(
         )
 
     # 5. Score all passing candidates: prefer tightest spread, proximity to ATM, and highest volume/depth
-    passing: list[tuple[tuple, OptionContractSpec, Quote, float, bool, float]] = []
+    passing: list[tuple[tuple, OptionContractSpec, Quote, float, bool, float, int, float]] = []
     rejection_notes: list[str] = []
     last_reason = "OPTION_NO_LIQUID_STRIKE"
 
@@ -395,12 +462,65 @@ def select_liquid_option_contract(
             available_margin=available_margin,
         )
         if ok and q is not None:
+            lot = int(c.lot_size)
+            desired_lots = max(1, int(opt_cfg.lots_per_trade))
+            lots_by_capital = (
+                int(opt_cfg.max_capital_per_trade_inr // (entry_px * lot))
+                if opt_cfg.max_capital_per_trade_inr > 0 and entry_px > 0
+                else desired_lots
+            )
+            lots_by_margin = int(available_margin // (entry_px * lot)) if entry_px > 0 else 0
+            depth_lots = min(
+                int(getattr(q, "total_bid_qty", 0) or getattr(q, "bid_qty", 0) or 0),
+                int(getattr(q, "total_ask_qty", 0) or getattr(q, "ask_qty", 0) or 0),
+            ) // lot
+            allowed_lots = min(desired_lots, lots_by_capital, lots_by_margin, depth_lots)
+            risk_per_lot = estimate_option_stop_risk(
+                entry_premium=entry_px,
+                quantity=lot,
+                contract=c,
+                opt_cfg=opt_cfg,
+                costs=fee_cfg,
+            )
+            if max_loss_per_trade_inr is not None:
+                lots_by_risk = (
+                    int(max_loss_per_trade_inr // risk_per_lot)
+                    if math.isfinite(risk_per_lot) and risk_per_lot > 0
+                    else 0
+                )
+                allowed_lots = min(allowed_lots, lots_by_risk)
+            if allowed_lots <= 0:
+                if max_loss_per_trade_inr is not None and (
+                    not math.isfinite(risk_per_lot) or risk_per_lot > max_loss_per_trade_inr
+                ):
+                    last_reason = "OPTION_RISK_CAP_EXCEEDED"
+                    rejection_notes.append(
+                        f"{c.zerodha_symbol} 1-lot stop risk Rs {risk_per_lot:,.2f} exceeds per-trade cap Rs {max_loss_per_trade_inr:,.2f}"
+                    )
+                elif lots_by_margin <= 0:
+                    last_reason = "OPTION_INSUFFICIENT_MARGIN"
+                    rejection_notes.append(f"{c.zerodha_symbol} one lot exceeds usable cash")
+                elif lots_by_capital <= 0:
+                    last_reason = "OPTION_CAPITAL_CAP_EXCEEDED"
+                    rejection_notes.append(f"{c.zerodha_symbol} one lot exceeds the premium cap")
+                else:
+                    last_reason = "OPTION_THIN_DEPTH"
+                    rejection_notes.append(f"{c.zerodha_symbol} displayed depth cannot support one lot")
+                continue
+            quantity = lot * allowed_lots
+            estimated_risk = estimate_option_stop_risk(
+                entry_premium=entry_px,
+                quantity=quantity,
+                contract=c,
+                opt_cfg=opt_cfg,
+                costs=fee_cfg,
+            )
             moneyness_pct = abs(c.strike - spot_price) / spot_price * 100.0 if spot_price > 0 else 0.0
             # Composite score (lower is better): tight spread first, slight preference for closer ATM, higher liquidity tie-break
             vol = int(getattr(q, "volume", 0) or 0)
             oi = int(getattr(q, "open_interest", 0) or 0)
             score = (round(sprd, 2) + 0.35 * moneyness_pct, -(vol + oi), idx)
-            passing.append((score, c, q, entry_px, is_opt, sprd))
+            passing.append((score, c, q, entry_px, is_opt, sprd, quantity, estimated_risk))
         else:
             last_reason = code
             rejection_notes.append(msg)
@@ -413,8 +533,7 @@ def select_liquid_option_contract(
         )
 
     passing.sort(key=lambda item: item[0])
-    _, best_c, best_q, best_px, is_opt, best_sprd = passing[0]
-    qty = best_c.lot_size * max(1, opt_cfg.lots_per_trade)
+    _, best_c, best_q, best_px, is_opt, best_sprd, qty, estimated_risk = passing[0]
     cap_req = round(best_px * qty, 2)
 
     return OptionSelectionResult(
@@ -426,6 +545,8 @@ def select_liquid_option_contract(
         spread_pct=best_sprd,
         capital_required=cap_req,
         quantity=qty,
+        estimated_stop_risk_inr=estimated_risk,
+        risk_budget_inr=float(max_loss_per_trade_inr or 0.0),
         reason_code="OPTION_SELECTED",
         explanation=(
             f"Selected {best_c.zerodha_symbol} (DTE={best_c.dte}, Lot={best_c.lot_size}, "

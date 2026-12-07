@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from apex3.config import LimitsConfig, OptionsConfig, RiskConfig
+from apex3.config import CostsConfig, LimitsConfig, OptionsConfig, RiskConfig
 from apex3.models import GateResult, GateStatus, MarginInfo, PositionState
 
 
@@ -88,7 +88,7 @@ def compute_dynamic_max_slots(
     return min(ceiling, scaled)
 
 
-def calculate_position_risk(position: PositionState) -> float:
+def calculate_position_risk(position: PositionState, costs: Optional[CostsConfig] = None) -> float:
     """Calculate open stop-distance rupee risk for an existing position.
 
     Risk = Quantity * abs(Current_Stop - Average_Entry)
@@ -101,11 +101,24 @@ def calculate_position_risk(position: PositionState) -> float:
     if position.side.value == "BUY":
         if position.protective_stop_price >= position.average_entry:
             return 0.0  # Stop has locked profit / break-even
-        return position.quantity * mult * (position.average_entry - position.protective_stop_price)
+        gross_risk = position.quantity * mult * (position.average_entry - position.protective_stop_price)
     else:  # SELL
         if position.protective_stop_price <= position.average_entry:
             return 0.0  # Short stop locked profit / break-even
-        return position.quantity * mult * (position.protective_stop_price - position.average_entry)
+        gross_risk = position.quantity * mult * (position.protective_stop_price - position.average_entry)
+
+    if costs is None or str(getattr(position, "exchange", "NSE") or "NSE").upper() != "NFO":
+        return gross_risk
+
+    closing_side = "SELL" if position.side.value == "BUY" else "BUY"
+    exit_turnover = position.protective_stop_price * position.quantity * mult
+    brokerage = max(0.0, costs.option_brokerage_per_order)
+    stt = exit_turnover * max(0.0, costs.option_stt_sell_pct) / 100.0 if closing_side == "SELL" else 0.0
+    exchange_txn = exit_turnover * max(0.0, costs.option_exchange_txn_pct) / 100.0
+    sebi = exit_turnover * max(0.0, costs.sebi_turnover_pct) / 100.0
+    gst = (brokerage + exchange_txn + sebi) * max(0.0, costs.gst_pct) / 100.0
+    stamp = exit_turnover * max(0.0, costs.option_stamp_duty_buy_pct) / 100.0 if closing_side == "BUY" else 0.0
+    return gross_risk + brokerage + stt + exchange_txn + sebi + gst + stamp
 
 
 def evaluate_portfolio_risk(
@@ -120,6 +133,7 @@ def evaluate_portfolio_risk(
     min_capital_floor_override: Optional[float] = None,
     is_options_mode: bool = False,
     options_config: Optional[OptionsConfig] = None,
+    costs: Optional[CostsConfig] = None,
 ) -> PortfolioRiskStatus:
     """Evaluate whether a proposed trade can be taken without breaching any risk limits.
 
@@ -190,7 +204,7 @@ def evaluate_portfolio_risk(
     is_max_positions = open_count >= max(1, active_max_slots) if not is_capital_below_floor else True
 
     # 2. Open Risk across all active positions
-    current_open_risk = sum(calculate_position_risk(p) for p in open_positions if p.quantity > 0)
+    current_open_risk = sum(calculate_position_risk(p, costs) for p in open_positions if p.quantity > 0)
     total_potential_open_risk = current_open_risk + proposed_trade_risk_rupees
     total_open_risk_pct = (total_potential_open_risk / equity_base) * 100.0
 

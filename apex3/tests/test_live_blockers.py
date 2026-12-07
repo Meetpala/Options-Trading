@@ -983,6 +983,8 @@ def test_daily_loss_breach_flattens_even_with_resting_unfilled_entering_order():
     now = datetime(2026, 3, 20, 10, 30, tzinfo=IST)
 
     cfg = AppConfig()
+    cfg.options.enabled = True
+    cfg.options.daily_loss_limit_inr = 7_500.0  # Force the percentage risk stop to be the tighter options guard.
     engine = StrategyEngine(cfg, mock_broker, mock_journal)
 
     # Position in ENTERING with quantity == 0
