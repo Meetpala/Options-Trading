@@ -71,6 +71,23 @@ class Reconciler:
         self.session_tag = session_tag
         self.config = config
 
+    def _counts_as_own_open_position(self, p: Any) -> bool:
+        """Whether an open broker position must be flat before a flatten is confirmed.
+
+        With options enabled this bot only trades NFO, so another bot's cash-equity or
+        commodity position (not tracked here) must not keep the flatten from completing.
+        """
+        prod = getattr(p, "product", Product.MIS)
+        tracked = p.symbol in self.sm.positions
+        if prod == Product.NRML:
+            return tracked
+        if prod != Product.MIS:
+            return False
+        opt_cfg = getattr(self.config, "options", None) if self.config else None
+        if getattr(opt_cfg, "enabled", False) is True and not tracked:
+            return str(getattr(p, "exchange", "NSE") or "NSE").upper() == "NFO"
+        return True
+
     def _confirm_order_terminal(self, order_id: str, timeout_sec: float = 3.0) -> Optional[Any]:
         """Poll broker until order reaches a terminal state (CANCELLED, REJECTED, COMPLETE)."""
         start_t = time_module.time()
@@ -994,10 +1011,7 @@ class Reconciler:
                 fresh_bp = self.broker.get_positions()
                 open_bp = [
                     p for p in fresh_bp
-                    if abs(p.quantity) > 0 and (
-                        getattr(p, "product", Product.MIS) == Product.MIS
-                        or (getattr(p, "product", Product.MIS) == Product.NRML and p.symbol in self.sm.positions)
-                    )
+                    if abs(p.quantity) > 0 and self._counts_as_own_open_position(p)
                 ]
                 remaining_symbols = [p.symbol for p in open_bp]
 
@@ -1052,10 +1066,7 @@ class Reconciler:
                 fresh_bp = self.broker.get_positions()
                 open_bp = [
                     p for p in fresh_bp
-                    if abs(p.quantity) > 0 and (
-                        getattr(p, "product", Product.MIS) == Product.MIS
-                        or (getattr(p, "product", Product.MIS) == Product.NRML and p.symbol in self.sm.positions)
-                    )
+                    if abs(p.quantity) > 0 and self._counts_as_own_open_position(p)
                 ]
                 remaining_symbols = [p.symbol for p in open_bp]
                 unconfirmed_orders = []

@@ -2363,6 +2363,16 @@ class StrategyEngine:
                 is_managed_nrml = (pos_prod == Product.NRML and managed_pos is not None)
                 if pos_prod != Product.MIS and not is_managed_nrml:
                     continue
+                # Multi-bot isolation: with options enabled this bot only trades NFO contracts.
+                # Cash-equity or commodity positions it does not manage belong to the other bots
+                # and must not count toward this bot's daily-loss limit or open risk.
+                _opt_cfg = getattr(self.config, "options", None)
+                if (
+                    getattr(_opt_cfg, "enabled", False) is True
+                    and managed_pos is None
+                    and str(getattr(position, "exchange", "NSE") or "NSE").upper() != "NFO"
+                ):
+                    continue
                 qty = abs(position.quantity)
                 if qty <= 0:
                     continue

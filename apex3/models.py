@@ -151,9 +151,13 @@ def make_broker_tag(session_tag: str, symbol: str = "", suffix: str = "") -> str
     Joined by '_' and truncated to at most 20 characters total.
     Ensures tag.startswith(session_tag_prefix) always matches.
     """
-    prefix = (session_tag or "APEX3")[:5]
-    sym_short = (symbol or "")[:6]
-    sfx = (suffix or "")[:6]
+    # Kite tags are alphanumeric (max 20 chars); strip '&', '-' etc. so a tag never rejects an order.
+    def _alnum(text: str) -> str:
+        return "".join(ch for ch in (text or "") if ch.isascii() and ch.isalnum())
+
+    prefix = _alnum(session_tag or "APEX3")[:5] or "APEX3"
+    sym_short = _alnum(symbol)[:6]
+    sfx = _alnum(suffix)[:6]
     parts = [p for p in (prefix, sym_short, sfx) if p]
     tag = "_".join(parts)
     return tag[:20]
