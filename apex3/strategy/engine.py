@@ -76,6 +76,12 @@ from apex3.strategy.trail import (
 IST = ZoneInfo("Asia/Kolkata")
 logger = logging.getLogger("apex3.engine")
 
+# Permanent Core Strategy Governance Rule:
+# Core trading logic (entry gates, regime filter, structural stop/target math) MUST NOT
+# be changed unless the 1-year conservative backtest strictly beats the 1-year FD rate.
+FD_BENCHMARK_ANNUAL_PCT: float = 7.0
+REQUIRE_BEAT_1Y_FD_BEFORE_CORE_LOGIC_CHANGE: bool = True
+
 
 def build_active_radar(cfg: dict) -> list[str]:
     """
@@ -142,6 +148,23 @@ class StrategyEngine:
         self.latest_regime_eval: Optional[Any] = None
         self.latest_session_pnl: Optional[Any] = None
         self._late_start_catchup_done: set[str] = set()
+        # Exit-order supervision: when each resting exit order was first seen unfilled, and
+        # per-symbol rejected-exit retry bookkeeping (count, time of last attempt).
+        self._exit_first_seen: dict[str, datetime] = {}
+        self._exit_retry_state: dict[str, tuple[int, datetime]] = {}
+        self._sl_confirm_misses: dict[str, int] = {}
+
+    def _quote_for_position(self, pos) -> Optional[Quote]:
+        """Quote the instrument a position is actually held in (NFO option vs NSE cash)."""
+        exch = getattr(pos, "exchange", "NSE") or "NSE"
+        try:
+            return self.broker.get_quote(pos.symbol, exchange=exch)
+        except TypeError:
+            return self.broker.get_quote(pos.symbol)
+
+    def _exit_reprice_after_sec(self, pos) -> float:
+        """Seconds an exit LIMIT may rest unfilled before it is cancelled and re-priced off a fresh quote."""
+        return 5.0 if str(getattr(pos, "exchange", "NSE")).upper() == "NFO" else 10.0
 
     def _ensure_ist(self, dt: datetime) -> datetime:
         """Normalize any naive or aware datetime to Asia/Kolkata (IST)."""
@@ -157,9 +180,9 @@ class StrategyEngine:
             if not getattr(c, "is_complete", True):
                 continue
             ts = self._ensure_ist(c.timestamp)
-            if ts + timedelta(minutes=5) <= now_ist + timedelta(seconds=2):
+            if ts + timedelta(minutes=5) <= now_ist:
                 res.append(c)
-        return res or [c for c in candles if getattr(c, "is_complete", True)]
+        return res
 
 
     def _confirm_order_terminal(self, order_id: str, timeout_sec: float = 3.0) -> Optional[OrderState]:
@@ -233,6 +256,7 @@ class StrategyEngine:
 
         # Query fresh executable quote (best bid for SELL, best ask for BUY)
         px = 0.0
+        stale_px = 0.0
         now_ts = datetime.now(IST)
         for _ in range(3):
             try:
@@ -242,6 +266,13 @@ class StrategyEngine:
                     q = self.broker.get_quote(symbol)
                 is_fresh = getattr(q, "is_fresh", True)
                 q_ts = getattr(q, "timestamp", None)
+                # Remember the last market price even if the quote fails the freshness test: after a
+                # stop-out it is far closer to where the exit can fill than the entry price is.
+                for _attr in (("bid", "last_price") if side == Side.SELL else ("ask", "last_price")):
+                    _v = getattr(q, _attr, None)
+                    if isinstance(_v, (int, float)) and not isinstance(_v, bool) and _v > 0:
+                        stale_px = float(_v)
+                        break
                 age_sec = (now_ts - q_ts).total_seconds() if q_ts else 0.0
                 if q and isinstance(getattr(q, "last_price", None), (int, float)) and q.last_price > 0 and is_fresh and age_sec <= 15.0:
                     if side == Side.SELL and isinstance(getattr(q, "bid", None), (int, float)) and q.bid > 0:
@@ -255,6 +286,14 @@ class StrategyEngine:
             except Exception:
                 pass
             time_mod.sleep(0.05)
+
+        # Only where the caller supplied a fallback (previously the entry price) -- with no fallback we still fail closed.
+        if px <= 0.0 and stale_px > 0.0 and isinstance(current_price, (int, float)) and current_price > 0:
+            px = stale_px
+            if is_nfo:
+                # Unverified price: use the escalated buffer so the order is still marketable.
+                buffer_pct = max(buffer_pct, float(getattr(opt_cfg, "exit_escalate_buffer_pct", 2.50)) / 100.0)
+            logger.warning("Exit order for %s priced off a non-fresh quote (%.2f); will be re-priced if it rests", symbol, px)
 
         if px <= 0.0 and isinstance(current_price, (int, float)) and current_price > 0:
             px = float(current_price)
@@ -314,7 +353,7 @@ class StrategyEngine:
                     ent_pos.quantity = 0
                 return
 
-            if entry_state.status != OrderStatus.COMPLETE:
+            if entry_state.status not in (OrderStatus.COMPLETE, OrderStatus.CANCELLED, OrderStatus.REJECTED):
                 try:
                     self.broker.cancel_order(ent_pos.entry_order_id)
                 except Exception as cancel_err:
@@ -363,14 +402,28 @@ class StrategyEngine:
                 )
                 try:
                     sl_order_id = self.broker.place_order(sl_req)
+                    if not sl_order_id:
+                        raise ValueError("missing protective stop ID")
                     ent_pos.protective_order_id = sl_order_id
                     sl_confirmed = self._confirm_protective_sl(sl_order_id, confirmed_qty, timeout_sec=2.0)
                 except Exception as sl_err:
-                    logger.error("Failed to place catastrophic option SL for %s: %s", ent_pos.symbol, sl_err)
+                    logger.error("Cannot verify option SL for %s: %s", ent_pos.symbol, sl_err)
+                    if not ent_pos.protective_order_id:
+                        # A lost response can leave a live SELL on the exchange.
+                        # Another SELL could turn this long option into a naked short.
+                        self.is_paused = True
+                        self.pause_reason = "OPTION_SL_ACK_UNKNOWN"
+                        ent_pos.phase = PositionPhase.ERROR
+                        self.journal.log_warning(
+                            severity="CRITICAL", code=self.pause_reason,
+                            message=f"{ent_pos.symbol} may be unprotected. Check orders and position immediately.",
+                        )
+                        return
             else:
                 sl_confirmed = self._confirm_protective_sl(ent_pos.protective_order_id, confirmed_qty, timeout_sec=2.0)
 
             if sl_confirmed:
+                self._sl_confirm_misses.pop(ent_pos.symbol, None)
                 ent_pos.phase = PositionPhase.OPEN_PROTECTED
                 ent_pos.entry_timestamp = ent_pos.entry_timestamp or now
                 self.journal.log_event(
@@ -408,6 +461,44 @@ class StrategyEngine:
                     logger.error("Error logging option entry to trade_logger: %s", log_err)
             else:
                 self._last_entry_bar_timestamp = None
+                misses = self._sl_confirm_misses.get(ent_pos.symbol, 0) + 1
+                self._sl_confirm_misses[ent_pos.symbol] = misses
+                if ent_pos.protective_order_id and misses < 3:
+                    # The SL was accepted but is not yet TRIGGER_PENDING in the order book. Selling now
+                    # would leave a live SL behind that could sell a second time. Re-check next cycle.
+                    ent_pos.phase = PositionPhase.ENTERING
+                    logger.warning("Catastrophic option SL %s for %s not confirmed yet (check %d/3)", ent_pos.protective_order_id, ent_pos.symbol, misses)
+                    return
+                if ent_pos.protective_order_id:
+                    try:
+                        self.broker.cancel_order(ent_pos.protective_order_id)
+                    except Exception as c_err:
+                        logger.warning("Error cancelling unconfirmed option SL %s: %s", ent_pos.protective_order_id, c_err)
+                    sl_term = self._confirm_order_terminal(ent_pos.protective_order_id, timeout_sec=2.0)
+                    if sl_term and sl_term.status == OrderStatus.COMPLETE:
+                        ent_pos.phase = PositionPhase.CLOSED
+                        ent_pos.quantity = 0
+                        self._sl_confirm_misses.pop(ent_pos.symbol, None)
+                        return
+                    if verified_option_stop_price(sl_term, ent_pos.quantity) > 0:
+                        # Cancel did not take and the stop is in fact live: the position is protected.
+                        ent_pos.phase = PositionPhase.OPEN_PROTECTED
+                        ent_pos.entry_timestamp = ent_pos.entry_timestamp or now
+                        self._sl_confirm_misses.pop(ent_pos.symbol, None)
+                        return
+                    if not sl_term or sl_term.status not in (OrderStatus.CANCELLED, OrderStatus.REJECTED):
+                        self.is_paused = True
+                        self.pause_reason = "OPTION_SL_CANCEL_UNKNOWN"
+                        ent_pos.phase = PositionPhase.ENTERING
+                        return
+                    sl_part = int(sl_term.filled_quantity or 0)
+                    ent_pos.quantity = max(0, ent_pos.quantity - sl_part)
+                    ent_pos.protective_order_id = ""
+                    if ent_pos.quantity <= 0:
+                        ent_pos.phase = PositionPhase.CLOSED
+                        self._sl_confirm_misses.pop(ent_pos.symbol, None)
+                        return
+                self._sl_confirm_misses.pop(ent_pos.symbol, None)
                 logger.critical("EMERGENCY: Catastrophic option SL unconfirmed for %s! Liquidating immediately.", ent_pos.symbol)
                 try:
                     emer_exit = self._create_exit_order_request(
@@ -426,7 +517,7 @@ class StrategyEngine:
                     ent_pos.phase = PositionPhase.ERROR
                 self.is_paused = True
                 self.pause_reason = f"PROTECTIVE_STOP_FAILED_{ent_pos.symbol}"
-        elif entry_state.status in (OrderStatus.REJECTED, OrderStatus.CANCELLED, OrderStatus.ERROR):
+        elif entry_state.status in (OrderStatus.REJECTED, OrderStatus.CANCELLED):
             ent_pos.phase = PositionPhase.FLAT
             ent_pos.quantity = 0
             self._last_entry_bar_timestamp = None
@@ -435,6 +526,8 @@ class StrategyEngine:
             # Optimistic inside-spread entry: reprice once toward live ask after entry_reprice_after_sec if spot still valid
             if (
                 ent_pos.entry_was_optimistic
+                and entry_state.status == OrderStatus.OPEN
+                and not self.is_paused
                 and ent_pos.entry_reprice_attempts == 0
                 and elapsed >= float(opt_cfg.entry_reprice_after_sec)
             ):
@@ -442,7 +535,7 @@ class StrategyEngine:
                 try:
                     opt_q = self.broker.get_quote(ent_pos.symbol, exchange=ent_pos.exchange)
                     spot_q = self.broker.get_quote(ent_pos.underlying_symbol, exchange="NSE") if ent_pos.underlying_symbol else None
-                    spot_ok = True
+                    spot_ok = bool(spot_q and spot_q.is_fresh and spot_q.last_price > 0 and ent_pos.spot_initial_stop > 0)
                     if spot_q and spot_q.is_fresh and spot_q.last_price > 0 and ent_pos.spot_initial_stop > 0:
                         if ent_pos.underlying_side == Side.BUY and spot_q.last_price <= ent_pos.spot_initial_stop:
                             spot_ok = False
@@ -933,29 +1026,40 @@ class StrategyEngine:
             strategy_id=self.session_tag,
         )
 
-        if hasattr(self.broker, "estimate_order_margin"):
-            try:
-                opt_margin_est = self.broker.estimate_order_margin(entry_req)
-                if opt_margin_est and getattr(opt_margin_est, "required_margin", 0.0) > 0:
-                    req_total = float(opt_margin_est.required_margin)
-                    if usable_cash > 0 and req_total > usable_cash:
-                        decisions.append(
-                            StrategyDecision(
-                                decision=Decision.WAIT,
-                                symbol=opt_sym,
-                                side=Side.BUY,
-                                timestamp_ist=now,
-                                reason_codes=["OPTION_INSUFFICIENT_MARGIN"],
-                                explanation=f"Broker estimated margin Rs {req_total:,.2f} exceeds usable cash Rs {usable_cash:,.2f}",
-                            )
-                        )
-                        return False
-            except Exception as est_err:
-                logger.warning("Option order margin estimate warning for %s: %s", opt_sym, est_err)
+        try:
+            estimate = self.broker.estimate_order_margin(entry_req)
+            required = float(estimate.required_margin)
+            total = max(required + float(estimate.charges), float(estimate.total), opt_qty * opt_limit_px)
+            if not (0 < required <= total <= usable_cash):
+                raise ValueError("invalid or unaffordable margin")
+        except Exception:
+            decisions.append(StrategyDecision(
+                decision=Decision.WAIT, symbol=opt_sym, side=Side.BUY, timestamp_ist=now,
+                reason_codes=["OPTION_MARGIN_UNVERIFIED"],
+                explanation="Broker margin including charges is unavailable or exceeds usable cash.",
+            ))
+            return False
 
-        entry_order_id = self.broker.place_order(entry_req)
-        entry_state = self.broker.get_order_status(entry_order_id)
-        if entry_state and entry_state.status in (OrderStatus.REJECTED, OrderStatus.CANCELLED, OrderStatus.ERROR):
+        try:
+            entry_order_id = self.broker.place_order(entry_req)
+            if not entry_order_id:
+                raise ValueError("missing order ID")
+        except Exception:
+            # The exchange may have accepted an order despite a lost acknowledgement.
+            self.is_paused = True
+            self.pause_reason = "OPTION_ENTRY_ACK_UNKNOWN"
+            decisions.append(StrategyDecision(
+                decision=Decision.HALT, symbol=opt_sym, side=Side.BUY, timestamp_ist=now,
+                reason_codes=[self.pause_reason],
+                explanation="Reconcile broker orders and fills before resuming. No automatic retry.",
+            ))
+            return False
+        try:
+            entry_state = self.broker.get_order_status(entry_order_id)
+        except Exception:
+            entry_state = None  # Retain the ID as ENTERING and reconcile on the next cycle.
+        if (entry_state and not entry_state.filled_quantity
+                and entry_state.status in (OrderStatus.REJECTED, OrderStatus.CANCELLED)):
             self._last_entry_bar_timestamp = None
             rej_msg = getattr(entry_state, "status_message", "Order rejected")
             self.journal.log_warning(
@@ -987,6 +1091,8 @@ class StrategyEngine:
         managed.lot_size = contract.lot_size
         managed.angel_symbol = contract.angel_symbol
         managed.entry_order_id = entry_order_id
+        managed.average_entry = opt_limit_px
+        managed.phase = PositionPhase.ENTERING
         managed.strategy_tag = tag
         managed.entry_timestamp = now
         managed.requested_quantity = opt_qty
@@ -1682,6 +1788,8 @@ class StrategyEngine:
                         exit_state = self.broker.get_order_status(pos.exit_order_id)
                         if exit_state:
                             if exit_state.status == OrderStatus.COMPLETE:
+                                self._exit_first_seen.pop(pos.exit_order_id, None)
+                                self._exit_retry_state.pop(pos.symbol, None)
                                 closed_qty = pos.quantity or (exit_state.filled_quantity if exit_state else 0) or getattr(pos, "requested_quantity", 0)
                                 pos.phase = PositionPhase.CLOSED
                                 pos.quantity = 0
@@ -1739,6 +1847,31 @@ class StrategyEngine:
                             elif exit_state.pending_quantity > 0:
                                 pos.quantity = exit_state.pending_quantity
                                 pos.phase = PositionPhase.EXITING
+                                first_seen = self._exit_first_seen.setdefault(pos.exit_order_id, now)
+                                if (now - first_seen).total_seconds() >= self._exit_reprice_after_sec(pos):
+                                    # Market moved through our limit: cancel and re-price off a fresh quote.
+                                    stale_id = pos.exit_order_id
+                                    try:
+                                        self.broker.cancel_order(stale_id)
+                                    except Exception as c_err:
+                                        logger.warning("Error cancelling resting exit %s for %s: %s", stale_id, pos.symbol, c_err)
+                                    term = self._confirm_order_terminal(stale_id, timeout_sec=2.0)
+                                    if term and term.status == OrderStatus.COMPLETE:
+                                        continue  # filled while cancelling; handled as COMPLETE next cycle
+                                    if term and term.status in (OrderStatus.CANCELLED, OrderStatus.REJECTED):
+                                        req_qty = int(getattr(getattr(term, "request", None), "quantity", 0) or 0)
+                                        done = int(getattr(term, "filled_quantity", 0) or 0)
+                                        if req_qty > 0:
+                                            pos.quantity = max(0, req_qty - done)
+                                        self._exit_first_seen.pop(stale_id, None)
+                                        pos.exit_order_id = ""
+                                        if pos.quantity <= 0:
+                                            pos.phase = PositionPhase.CLOSED
+                                            pos.quantity = 0
+                                            continue
+                                        logger.warning("Exit order %s for %s rested unfilled; re-pricing %d qty", stale_id, pos.symbol, pos.quantity)
+                                    else:
+                                        continue  # cancel unconfirmed: never stack a second exit order
                             elif hasattr(exit_state, "request") and exit_state.request and exit_state.request.quantity > 0:
                                 rem = max(0, exit_state.request.quantity - exit_state.filled_quantity)
                                 pos.quantity = rem
@@ -1755,6 +1888,18 @@ class StrategyEngine:
 
                 if not pos.exit_order_id and pos.quantity > 0:
                     exit_side = Side.SELL if pos.side == Side.BUY else Side.BUY
+                    n_retry, last_try = self._exit_retry_state.get(pos.symbol, (0, None))
+                    wait_sec = min(30.0, float(2 ** n_retry)) if n_retry > 0 else 0.0
+                    if last_try is not None and (now - last_try).total_seconds() < wait_sec:
+                        continue
+                    self._exit_retry_state[pos.symbol] = (n_retry + 1, now)
+                    if n_retry == 3:
+                        logger.critical("EMERGENCY: exit for %s has failed %d times; manual intervention may be required", pos.symbol, n_retry)
+                        self.journal.log_warning(
+                            severity="EMERGENCY",
+                            code="EXIT_REPEATEDLY_FAILING",
+                            message=f"Exit for {pos.symbol} has failed {n_retry} times; still retrying with backoff",
+                        )
                     try:
                         retry_exit = self._create_exit_order_request(
                             symbol=pos.symbol,
@@ -1828,7 +1973,7 @@ class StrategyEngine:
                         continue
                     elif sl_order and sl_order.status == OrderStatus.OPEN:
                         # Order triggered but resting as unfilled limit order on the book
-                        q_now = self.broker.get_quote(pos.symbol)
+                        q_now = self._quote_for_position(pos)
                         if not q_now or not getattr(q_now, "is_fresh", False) or not q_now.timestamp:
                             logger.warning("Gap exit check for %s: quote is stale or missing; skipping gap exit evaluation", pos.symbol)
                             continue
@@ -1904,8 +2049,10 @@ class StrategyEngine:
                                 symbol=pos.symbol,
                                 side=exit_side,
                                 quantity=rem_qty,
-                                tag=make_broker_tag(self.session_tag, pos.symbol, "EMG"),
+                                tag=make_broker_tag(self.session_tag, pos.underlying_symbol or pos.symbol, "EMG"),
                                 current_price=px,
+                                exchange=getattr(pos, "exchange", "NSE"),
+                                product=getattr(pos, "product", Product.MIS),
                             )
                             emer_id = self.broker.place_order(emer_exit)
                             pos.exit_order_id = emer_id
@@ -2410,6 +2557,9 @@ class StrategyEngine:
                     # Use a broker-confirmed active stop covering the full position.
                     # Otherwise risk accounting treats the long option as unprotected.
                     prot_stop = verified_option_stop_price(protection, expected_quantity=qty)
+                    if prot_stop and (protection.request.symbol != position.symbol
+                                      or protection.request.product != pos_prod):
+                        prot_stop = 0.0
                 risk_positions.append(
                     replace(
                         position,
@@ -2423,6 +2573,7 @@ class StrategyEngine:
                     )
                 )
 
+            filled_positions = list(risk_positions)
             # Count working option entries as portfolio risk and occupied slots
             # until the broker confirms a fill or a terminal order state.
             represented_symbols = {position.symbol for position in risk_positions}
@@ -2459,7 +2610,7 @@ class StrategyEngine:
             session_pnl = build_session_pnl(
                 trades=broker_trades,
                 orders=broker_orders,
-                open_positions=risk_positions,
+                open_positions=filled_positions,
                 session_tag=self.session_tag,
                 session_date=session_date,
                 costs=self.config.costs,
@@ -3174,11 +3325,15 @@ class StrategyEngine:
                         completed_stock_candles=completed_stock_candles,
                         decisions=decisions,
                     )
+                    if self.is_paused:
+                        break
                     if opt_ok:
                         entries_submitted += 1
                         if entries_submitted >= max_new:
                             break
                 except Exception as opt_exc:
+                    self.is_paused = True
+                    self.pause_reason = "OPTION_ORDER_PLACEMENT_EXCEPTION"
                     logger.error("Failed option entry for %s: %s", sym, opt_exc)
                     decisions.append(
                         StrategyDecision(
@@ -3190,6 +3345,7 @@ class StrategyEngine:
                             explanation=f"Option order placement failed: {opt_exc}",
                         )
                     )
+                    break
                 continue
 
             # Estimate order margin from broker

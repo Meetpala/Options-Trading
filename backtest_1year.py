@@ -13,8 +13,10 @@ under true institutional execution constraints:
 from __future__ import annotations
 
 import os
+import sys
 import math
 import json
+import argparse
 from datetime import datetime, date
 import numpy as np
 import pandas as pd
@@ -76,6 +78,14 @@ def compute_sharpe_ratio(daily_stats: list[dict], risk_free_rate_pct: float = 6.
 
 
 def main():
+    parser = argparse.ArgumentParser(description="APEX-3 Full 1-Year Conservative Backtest Audit")
+    parser.add_argument(
+        "--enforce-fd-gate",
+        action="store_true",
+        help="Exit with non-zero status unless 1-year net ROI strictly beats the configured 1Y FD benchmark.",
+    )
+    args = parser.parse_args()
+
     config = load_config()
     watchlist = build_active_radar(config.raw_dict)
     all_symbols = ['NSEI'] + watchlist
@@ -151,6 +161,11 @@ def main():
     print(f"Statutory Friction Ratio:      {friction_pct:.2f}% of gross winning profits (Limit: < 26.0%)")
     print(f"Max Portfolio Drawdown:        Rs. {dd_stats['max_drawdown_inr']:.2f} ({dd_stats['max_drawdown_pct']:.2f}%)")
     print(f"Annualized Sharpe Ratio:       {sharpe}")
+    fd_benchmark_pct = float(getattr(config, "fd_benchmark_annual_pct", 7.0) or 7.0)
+    beats_fd_1y = profit_pct > fd_benchmark_pct
+    fd_alpha_pct = round(profit_pct - fd_benchmark_pct, 2)
+    fd_status = "PASS (BEATS 1Y FD)" if beats_fd_1y else "LOCKED (BELOW 1Y FD — DO NOT CHANGE CORE LOGIC UNLESS NEW LOGIC BEATS FD)"
+    print(f"1-Year FD Benchmark Rule:      {profit_pct:+.2f}% vs {fd_benchmark_pct:.2f}% FD (Alpha: {fd_alpha_pct:+.2f}%) -> [{fd_status}]")
     print("=" * 70 + "\n")
 
     def summarize_subset(sub_df, name):
@@ -229,6 +244,9 @@ def main():
             "max_drawdown_inr": dd_stats["max_drawdown_inr"],
             "max_drawdown_pct": dd_stats["max_drawdown_pct"],
             "sharpe_ratio": sharpe,
+            "fd_benchmark_pct": fd_benchmark_pct,
+            "beats_fd_1y": beats_fd_1y,
+            "fd_alpha_pct": fd_alpha_pct,
             "charges_breakdown": res_1y["charge_breakdown"],
             "monthly_summary": monthly_rows,
             "quarterly_summary": quarterly_rows,
@@ -236,6 +254,13 @@ def main():
             "trades": trades,
         }, f, indent=2)
     print(f"[SAVED] Complete audit results written to {out_json}")
+
+    if args.enforce_fd_gate and not beats_fd_1y:
+        print(
+            f"[FD GATE BLOCKED] Core trading logic change rejected: 1-Year Net ROI ({profit_pct:+.2f}%) "
+            f"does not beat 1-Year FD benchmark ({fd_benchmark_pct:.2f}%)."
+        )
+        sys.exit(2)
 
 
 if __name__ == "__main__":

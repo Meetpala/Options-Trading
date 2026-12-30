@@ -13,6 +13,9 @@ account:
   max_intraday_leverage: 4.0          # Zerodha MIS 4.0x leverage
   safety_reserve_buffer_pct: 0.05     # 5.0% (₹750) idle cash buffer for RMS safety
   fetch_live_zerodha_margin: true     # Pulls live available cash from kite.margins("equity")
+  # Permanent Strategy Governance Gate: only modify core trading logic if >= 1Y backtest beats FD
+  fd_benchmark_annual_pct: 7.0
+  require_beat_1y_fd_for_logic_change: true
 
 risk_management:
   max_concurrent_positions: 2         # 2 slots max -> ₹28,500 leveraged budget per slot
@@ -159,7 +162,7 @@ dashboard:
 rate_limits:
   orders_per_second: 10
   orders_per_minute: 200
-  quotes_per_second: 5
+  quotes_per_second: 1
   historical_per_second: 3
   general_per_second: 10
 

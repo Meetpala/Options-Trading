@@ -1,10 +1,16 @@
+name: apex-options
+
 services:
   apex3:
     build:
       context: .
       dockerfile: Dockerfile
-    image: apex3:latest
-    container_name: apex3-trading-engine
+      args:
+        APEX_UID: "${APEX_UID:-1000}"
+        APEX_GID: "${APEX_GID:-1000}"
+    image: apex-options:latest
+    container_name: apex-options-engine
+    user: "${APEX_UID:-1000}:${APEX_GID:-1000}"
     restart: unless-stopped
     env_file:
       - .env
@@ -12,7 +18,9 @@ services:
       - TZ=Asia/Kolkata
       - PYTHONUNBUFFERED=1
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5001:5000"   # HTTPS access is via the equity stack's proxy (opt.<ip>.sslip.io)
+    networks:
+      - apex-net
     volumes:
       - ./.env:/app/.env
       - ./apex3_journal.db:/app/apex3_journal.db
@@ -35,20 +43,8 @@ services:
         max-size: "20m"
         max-file: "5"
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: apex3-https-proxy
-    restart: unless-stopped
-    depends_on:
-      - apex3
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+# Ports 80/443 belong to the equity stack's Caddy proxy; a second proxy here would clash with it.
+networks:
+  apex-net:
+    external: true
+    name: apex-net

@@ -105,7 +105,12 @@ def test_health_healthy_when_both_connected():
     body = res.get_json()
     assert res.status_code == 200
     assert body["status"] == "healthy" and body["degraded_reasons"] == []
-    assert body["readiness"]["can_trade_live"] is True
+    assert body["readiness"]["can_trade_live"] is False
+    cfg.mode = "live"
+    from dataclasses import replace
+    cfg.secrets = replace(cfg.secrets, live_trading_enabled=True)
+    live = create_app(engine, cfg, MagicMock()).test_client().get("/health")
+    assert live.get_json()["readiness"]["can_trade_live"] is True
 
 
 def test_angel_diagnostics_is_read_only_never_logs_in():

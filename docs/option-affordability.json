@@ -1,0 +1,392 @@
+[
+  {
+    "day": "2025-10-28",
+    "symbol": "TITAN",
+    "kind": "PE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20251028_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2025-11-25",
+        "strike": 3740.0,
+        "low": 76.7,
+        "lot": 175,
+        "estimated_risk": 5030.75
+      },
+      {
+        "expiry": "2025-11-25",
+        "strike": 3760.0,
+        "low": 84.0,
+        "lot": 175,
+        "estimated_risk": 5505.37
+      },
+      {
+        "expiry": "2025-11-25",
+        "strike": 3780.0,
+        "low": 94.45,
+        "lot": 175,
+        "estimated_risk": 6190.89
+      }
+    ]
+  },
+  {
+    "day": "2025-11-04",
+    "symbol": "JSWSTEEL",
+    "kind": "PE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20251104_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2025-11-25",
+        "strike": 1190.0,
+        "low": 19.65,
+        "lot": 675,
+        "estimated_risk": 4996.68
+      },
+      {
+        "expiry": "2025-11-25",
+        "strike": 1200.0,
+        "low": 24.15,
+        "lot": 675,
+        "estimated_risk": 6149.18
+      },
+      {
+        "expiry": "2025-11-25",
+        "strike": 1210.0,
+        "low": 29.8,
+        "lot": 675,
+        "estimated_risk": 7539.32
+      }
+    ]
+  },
+  {
+    "day": "2025-12-31",
+    "symbol": "HDFCLIFE",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20251231_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-01-27",
+        "strike": 750.0,
+        "low": 15.95,
+        "lot": 1100,
+        "estimated_risk": 6621.23
+      },
+      {
+        "expiry": "2026-01-27",
+        "strike": 740.0,
+        "low": 21.5,
+        "lot": 1100,
+        "estimated_risk": 8886.37
+      },
+      {
+        "expiry": "2026-01-27",
+        "strike": 730.0,
+        "low": 28.45,
+        "lot": 1100,
+        "estimated_risk": 11759.0
+      }
+    ]
+  },
+  {
+    "day": "2025-12-31",
+    "symbol": "HEROMOTOCO",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20251231_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-01-27",
+        "strike": 5750.0,
+        "low": 119.85,
+        "lot": 150,
+        "estimated_risk": 6722.06
+      },
+      {
+        "expiry": "2026-01-27",
+        "strike": 5700.0,
+        "low": 143.5,
+        "lot": 150,
+        "estimated_risk": 8040.45
+      },
+      {
+        "expiry": "2026-01-27",
+        "strike": 5650.0,
+        "low": 171.0,
+        "lot": 150,
+        "estimated_risk": 9569.81
+      }
+    ]
+  },
+  {
+    "day": "2026-03-13",
+    "symbol": "KOTAKBANK",
+    "kind": "PE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260313_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-03-30",
+        "strike": 370.0,
+        "low": 7.05,
+        "lot": 2000,
+        "estimated_risk": 5370.45
+      },
+      {
+        "expiry": "2026-03-30",
+        "strike": 372.5,
+        "low": 8.1,
+        "lot": 2000,
+        "estimated_risk": 6173.89
+      },
+      {
+        "expiry": "2026-03-30",
+        "strike": 375.0,
+        "low": 9.2,
+        "lot": 2000,
+        "estimated_risk": 6977.57
+      }
+    ]
+  },
+  {
+    "day": "2026-03-25",
+    "symbol": "BHARTIARTL",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260325_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-03-30",
+        "strike": 1820.0,
+        "low": 14.0,
+        "lot": 475,
+        "estimated_risk": 2528.22
+      },
+      {
+        "expiry": "2026-03-30",
+        "strike": 1800.0,
+        "low": 24.7,
+        "lot": 475,
+        "estimated_risk": 4412.92
+      },
+      {
+        "expiry": "2026-03-30",
+        "strike": 1780.0,
+        "low": 39.25,
+        "lot": 475,
+        "estimated_risk": 6989.38
+      },
+      {
+        "expiry": "2026-04-28",
+        "strike": 1820.0,
+        "low": 58.5,
+        "lot": 475,
+        "estimated_risk": 10377.08
+      },
+      {
+        "expiry": "2026-04-28",
+        "strike": 1800.0,
+        "low": 69.4,
+        "lot": 475,
+        "estimated_risk": 12309.41
+      },
+      {
+        "expiry": "2026-04-28",
+        "strike": 1780.0,
+        "low": 82.6,
+        "lot": 475,
+        "estimated_risk": 14647.31
+      }
+    ]
+  },
+  {
+    "day": "2026-07-27",
+    "symbol": "EICHERMOT",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260727_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-08-25",
+        "strike": 7700.0,
+        "low": 190.0,
+        "lot": 100,
+        "estimated_risk": 7103.76
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 7600.0,
+        "low": 235.0,
+        "lot": 100,
+        "estimated_risk": 8771.24
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 7500.0,
+        "low": 294.0,
+        "lot": 100,
+        "estimated_risk": 10961.04
+      }
+    ]
+  },
+  {
+    "day": "2026-07-27",
+    "symbol": "HEROMOTOCO",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260727_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-08-25",
+        "strike": 5000.0,
+        "low": 205.0,
+        "lot": 150,
+        "estimated_risk": 11460.78
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 4900.0,
+        "low": 270.45,
+        "lot": 150,
+        "estimated_risk": 15114.57
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 4800.0,
+        "low": 346.75,
+        "lot": 150,
+        "estimated_risk": 19363.58
+      }
+    ]
+  },
+  {
+    "day": "2026-08-05",
+    "symbol": "EICHERMOT",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260805_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-08-25",
+        "strike": 7900.0,
+        "low": 176.8,
+        "lot": 100,
+        "estimated_risk": 6611.57
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 7800.0,
+        "low": 238.25,
+        "lot": 100,
+        "estimated_risk": 8891.78
+      },
+      {
+        "expiry": "2026-08-25",
+        "strike": 7700.0,
+        "low": 325.15,
+        "lot": 100,
+        "estimated_risk": 12121.21
+      }
+    ]
+  },
+  {
+    "day": "2026-09-07",
+    "symbol": "TRENT",
+    "kind": "PE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260907_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-09-29",
+        "strike": 2850.0,
+        "low": 62.65,
+        "lot": 225,
+        "estimated_risk": 5290.6
+      },
+      {
+        "expiry": "2026-09-29",
+        "strike": 2900.0,
+        "low": 90.0,
+        "lot": 225,
+        "estimated_risk": 7573.32
+      },
+      {
+        "expiry": "2026-09-29",
+        "strike": 2950.0,
+        "low": 158.2,
+        "lot": 225,
+        "estimated_risk": 13268.81
+      }
+    ]
+  },
+  {
+    "day": "2026-09-23",
+    "symbol": "HINDALCO",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20260923_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-09-29",
+        "strike": 980.0,
+        "low": 9.6,
+        "lot": 700,
+        "estimated_risk": 2578.29
+      },
+      {
+        "expiry": "2026-09-29",
+        "strike": 960.0,
+        "low": 23.0,
+        "lot": 700,
+        "estimated_risk": 6023.94
+      },
+      {
+        "expiry": "2026-09-29",
+        "strike": 940.0,
+        "low": 45.0,
+        "lot": 700,
+        "estimated_risk": 11754.5
+      },
+      {
+        "expiry": "2026-10-27",
+        "strike": 980.0,
+        "low": 28.65,
+        "lot": 700,
+        "estimated_risk": 7535.43
+      },
+      {
+        "expiry": "2026-10-27",
+        "strike": 960.0,
+        "low": 42.0,
+        "lot": 700,
+        "estimated_risk": 10981.0
+      },
+      {
+        "expiry": "2026-10-27",
+        "strike": 940.0,
+        "low": 61.25,
+        "lot": 700,
+        "estimated_risk": 15973.4
+      }
+    ]
+  },
+  {
+    "day": "2026-10-09",
+    "symbol": "BAJAJFINSV",
+    "kind": "CE",
+    "source": "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_20261009_F_0000.csv.zip",
+    "candidates": [
+      {
+        "expiry": "2026-10-27",
+        "strike": 1720.0,
+        "low": 35.85,
+        "lot": 300,
+        "estimated_risk": 4040.06
+      },
+      {
+        "expiry": "2026-10-27",
+        "strike": 1700.0,
+        "low": 46.15,
+        "lot": 300,
+        "estimated_risk": 5200.17
+      },
+      {
+        "expiry": "2026-10-27",
+        "strike": 1680.0,
+        "low": 68.25,
+        "lot": 300,
+        "estimated_risk": 7656.2
+      }
+    ]
+  }
+]

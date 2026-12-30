@@ -47,3 +47,6 @@ htmlcov/
 *.whl
 *.tar.gz
 *.zip
+
+# Research caches (rebuilt by research/*.py)
+research/_*.pkl

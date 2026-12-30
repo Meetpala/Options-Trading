@@ -459,9 +459,16 @@ def run_fast_backtest(
     session_dates: list = None,
     execution_spread_bps: float = 4.0,
     min_stop_distance_pct: float = None,
+    replay_config=None,
+    entry_start_time: time = time(9, 35),
+    flatten_time: time = time(14, 55),
 ) -> dict:
     """Replay completed-bar signals with conservative next-bar execution."""
-    config = load_config()
+    from copy import deepcopy
+    config = deepcopy(replay_config or load_config())
+    gates = config.raw_dict.setdefault("signal_gates", {})
+    gates.setdefault("probation_volume_surge_ratio", config.signal.probation_volume_surge_ratio)
+    gates.setdefault("probation_min_clv_ratio", config.signal.probation_min_clv_ratio)
     cutoff_time = entry_cutoff_time if entry_cutoff_time is not None else time(12, 30)
     min_stop_dist = min_stop_distance_pct if min_stop_distance_pct is not None else float(getattr(config.signal, "min_stop_distance_pct", 0.0045))
     max_stop_dist = float(getattr(config.signal, "max_stop_distance_pct", 0.0090))
@@ -497,9 +504,11 @@ def run_fast_backtest(
         adr14_s = ranges.rolling(14, min_periods=1).mean().shift(1)
         adr_by_symbol_and_date[sym] = adr14_s.to_dict()
 
+    # Index once for repeated chronological replays.
+    sessions = {sym: data[sym]['df'].groupby(data[sym]['df']['Datetime'].dt.date).indices
+                for sym in ['NSEI', *watchlist_symbols]}
     for session_date in test_dates:
-        n_sess_mask = (nifty_df['Datetime'].dt.date == session_date)
-        sess_indices = nifty_df[n_sess_mask].index.tolist()
+        sess_indices = list(sessions['NSEI'].get(session_date, []))
         if len(sess_indices) < 6:
             continue
 
@@ -512,7 +521,7 @@ def run_fast_backtest(
             s_df = data[sym]['df']
             adr_val = adr_by_symbol_and_date[sym].get(session_date)
             adr14_map[sym] = float(adr_val) if (adr_val is not None and pd.notna(adr_val) and adr_val > 0) else 0.02
-            s_indices = s_df[s_df['Datetime'].dt.date == session_date].index.tolist()
+            s_indices = list(sessions[sym].get(session_date, []))
             stock_sess_indices[sym] = s_indices
             stock_sess_map[sym] = {s_candles[idx].timestamp: idx for idx in s_indices}
             or_indices = [idx for idx in s_indices if s_candles[idx].timestamp.time() < time(9, 30)]
@@ -548,7 +557,8 @@ def run_fast_backtest(
                 can_fill = (
                     s_idx is not None
                     and not daily_halted
-                    and current_dt.time() <= cutoff_time
+                    and entry_start_time <= current_dt.time() < cutoff_time
+                    and current_dt == pending["signal_time"]
                     and len(open_positions) < max_positions
                 )
 
@@ -573,7 +583,7 @@ def run_fast_backtest(
                     gap_pct = abs(s_bar.open - pending['signal_price']) / pending['signal_price']
                     if gap_pct <= 0.0015:
                         side = pending['side']
-                        entry_price = round(s_bar.open + 0.05 if side == Side.BUY else s_bar.open - 0.05, 2)
+                        entry_price = apply_adverse_spread(s_bar.open, side, execution_spread_bps)
                         levels = compute_initial_stop_and_target(
                             side=side,
                             entry_price=entry_price,
@@ -592,21 +602,11 @@ def run_fast_backtest(
                                 tick_size=0.05,
                             )
                             r_dist = abs(entry_price - levels.initial_stop)
-                            qty = min(
-                                math.floor(risk_cap / r_dist),
-                                math.floor(slot_budget / entry_price),
+                            qty = size_backtest_quantity(
+                                entry_price=entry_price, stop_price=levels.initial_stop,
+                                side=side, slot_budget=slot_budget, risk_cap=risk_cap,
+                                target_r=target_r, costs=config.costs, spread_bps=execution_spread_bps,
                             )
-                            if qty > 0:
-                                expected_2r_profit = 2.0 * r_dist * qty
-                                est_charges = calculate_charges(
-                                    entry_price if side == Side.BUY else target_price,
-                                    target_price if side == Side.BUY else entry_price,
-                                    qty,
-                                    config.costs,
-                                )['total_charges']
-                                if expected_2r_profit > 0 and (est_charges / expected_2r_profit) > 0.18:
-                                    qty = 0
-
                             if qty > 0:
                                 open_positions[sym] = {
                                     'symbol': sym,
@@ -637,7 +637,10 @@ def run_fast_backtest(
                 exit_price = None
                 exit_reason = None
 
-                if pos['side'] == Side.BUY:
+                if bar_time >= flatten_time:
+                    exit_price = s_bar.open
+                    exit_reason = "EOD_FLATTEN_" + flatten_time.strftime("%H%M")
+                elif pos['side'] == Side.BUY:
                     stop_hit = s_bar.low <= pos['current_stop']
                     target_hit = pos['target_price'] > 0 and s_bar.high >= pos['target_price']
                     if stop_hit and target_hit:
@@ -662,11 +665,11 @@ def run_fast_backtest(
                         exit_price = pos['target_price']
                         exit_reason = 'TARGET_HIT'
 
-                if exit_price is None and bar_time >= time(14, 55):
-                    exit_price = s_bar.close
-                    exit_reason = 'EOD_FLATTEN_1455'
-
                 if exit_price is not None:
+                    exit_side = Side.SELL if pos['side'] == Side.BUY else Side.BUY
+                    exit_price = apply_adverse_spread(exit_price, exit_side, execution_spread_bps)
+                    if pos.get('trailed') and exit_reason == 'STOP_LOSS':
+                        exit_reason = 'TRAILING_STOP'
                     buy_p = pos['entry_price'] if pos['side'] == Side.BUY else exit_price
                     sell_p = exit_price if pos['side'] == Side.BUY else pos['entry_price']
                     qty = pos['quantity']
@@ -704,6 +707,15 @@ def run_fast_backtest(
                         unrealized_r = (pos['entry_price'] - s_bar.close) / r_dist
                         favorable_r = (pos['entry_price'] - s_bar.low) / r_dist
                     pos['unrealized_r'] = unrealized_r
+                    # Use completed bars. A trail can affect only the following bar.
+                    if trail_enabled and favorable_r >= trail_activation_r:
+                        sign = 1 if pos['side'] == Side.BUY else -1
+                        locked = max(config.options.spot_trail_min_lock_r * r_dist,
+                                     favorable_r * r_dist - config.options.spot_trail_atr_mult * pos['atr'])
+                        candidate = sign * math.floor(sign * (pos['entry_price'] + sign * locked) / 0.05) * 0.05
+                        if sign * pos['current_stop'] < sign * candidate < sign * s_bar.close:
+                            pos['current_stop'] = round(candidate, 2)
+                            pos['trailed'] = True
 
                     if not pos['fee_lock_applied']:
                         target_lock_r = None
@@ -733,7 +745,7 @@ def run_fast_backtest(
                 next_n_idx is not None
                 and not daily_halted
                 and len(open_positions) < max_positions
-                and time(9, 35) <= bar_close_dt.time() <= cutoff_time
+                and entry_start_time <= bar_close_dt.time() < cutoff_time
             ):
                 risk_cfg = config.raw_dict.get("risk_management", {})
                 req_r_slot2 = float(risk_cfg.get("second_slot_requires_slot1_profit_r", 0.0))
@@ -835,6 +847,8 @@ def run_fast_backtest(
                     cands.sort(key=lambda x: x['conviction'], reverse=True)
                     pending_entry = cands[0]
 
+        if open_positions:
+            raise ValueError(f"Missing exit bars on {session_date}: {list(open_positions)}")
         daily_stats.append({
             'date': session_date.strftime('%Y-%m-%d'),
             'trades_count': len(session_trades),

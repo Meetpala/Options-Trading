@@ -1,0 +1,2988 @@
+{
+  "instrument": "cash equity proxy only",
+  "start": "2025-10-27",
+  "end": "2026-10-26",
+  "split": "2026-06-29",
+  "sessions": 247,
+  "options_verified": false,
+  "live_approved": false,
+  "benchmark_pct": 7.0,
+  "results": {
+    "baseline": {
+      "total_trades": 9,
+      "net_pnl": 399.01,
+      "total_charges": 110.29,
+      "profit_pct": 2.66,
+      "breakdown": {
+        "SELL": [
+          2,
+          138.56
+        ],
+        "JSWSTEEL": [
+          1,
+          92.37
+        ],
+        "early": [
+          4,
+          156.9
+        ],
+        "EOD_FLATTEN_1455": [
+          8,
+          352.82
+        ],
+        "BUY": [
+          7,
+          260.45
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "BHARTIARTL": [
+          1,
+          42.87
+        ],
+        "late": [
+          5,
+          242.11
+        ],
+        "EICHERMOT": [
+          1,
+          16.07
+        ],
+        "TRENT": [
+          1,
+          46.19
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          46.19
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.02
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:55",
+          "exit_price": 1179.05,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 11790.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23686.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.63
+          },
+          "total_charges": 12.63,
+          "net_pnl": 92.37,
+          "r_multiple": 1.07
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "14:55",
+          "exit_price": 1838.0,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 54.6,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11028.0,
+            "total_turnover": 22001.4,
+            "brokerage": 6.6,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.73
+          },
+          "total_charges": 11.73,
+          "net_pnl": 42.87,
+          "r_multiple": 0.59
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "14:55",
+          "exit_price": 7775.9,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 24.35,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7775.9,
+            "total_turnover": 15527.45,
+            "brokerage": 4.66,
+            "stt": 1.94,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.28
+          },
+          "total_charges": 8.28,
+          "net_pnl": 16.07,
+          "r_multiple": 0.35
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "13:50",
+          "exit_price": 2808.35,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 58.2,
+          "charges": {
+            "buy_turnover": 11233.4,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22525.0,
+            "brokerage": 6.76,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.01
+          },
+          "total_charges": 12.01,
+          "net_pnl": 46.19,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:55",
+          "exit_price": 1744.65,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 77.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.550000000001,
+            "total_turnover": 24348.100000000002,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.02,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "trail_1R": {
+      "total_trades": 9,
+      "net_pnl": 483.58,
+      "total_charges": 110.32,
+      "profit_pct": 3.22,
+      "breakdown": {
+        "SELL": [
+          2,
+          158.16
+        ],
+        "JSWSTEEL": [
+          1,
+          88.36
+        ],
+        "early": [
+          4,
+          176.28
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          88.36
+        ],
+        "BUY": [
+          7,
+          325.42
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "EOD_FLATTEN_1455": [
+          4,
+          137.49
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "BHARTIARTL": [
+          1,
+          66.26
+        ],
+        "TRAILING_STOP": [
+          4,
+          257.73
+        ],
+        "EICHERMOT": [
+          1,
+          57.3
+        ],
+        "late": [
+          5,
+          307.3
+        ],
+        "TRENT": [
+          1,
+          69.8
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.37
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:50",
+          "exit_price": 1179.45,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 101.0,
+          "charges": {
+            "buy_turnover": 11794.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23690.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.76,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.64
+          },
+          "total_charges": 12.64,
+          "net_pnl": 88.36,
+          "r_multiple": 1.03
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "12:40",
+          "exit_price": 1841.9,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 78.0,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11051.400000000001,
+            "total_turnover": 22024.800000000003,
+            "brokerage": 6.61,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.74
+          },
+          "total_charges": 11.74,
+          "net_pnl": 66.26,
+          "r_multiple": 0.85
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "12:00",
+          "exit_price": 7817.15,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 65.6,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7817.15,
+            "total_turnover": 15568.7,
+            "brokerage": 4.68,
+            "stt": 1.95,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.3
+          },
+          "total_charges": 8.3,
+          "net_pnl": 57.3,
+          "r_multiple": 0.95
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "11:20",
+          "exit_price": 2802.45,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 81.8,
+          "charges": {
+            "buy_turnover": 11209.8,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22501.4,
+            "brokerage": 6.75,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.0
+          },
+          "total_charges": 12.0,
+          "net_pnl": 69.8,
+          "r_multiple": 0.81
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:15",
+          "exit_price": 1744.7,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 77.35,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.9,
+            "total_turnover": 24348.45,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.37,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "trail_1.5R": {
+      "total_trades": 9,
+      "net_pnl": 476.84,
+      "total_charges": 110.26,
+      "profit_pct": 3.18,
+      "breakdown": {
+        "SELL": [
+          2,
+          216.39
+        ],
+        "JSWSTEEL": [
+          1,
+          92.37
+        ],
+        "early": [
+          4,
+          156.9
+        ],
+        "EOD_FLATTEN_1455": [
+          8,
+          352.82
+        ],
+        "BUY": [
+          7,
+          260.45
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "BHARTIARTL": [
+          1,
+          42.87
+        ],
+        "late": [
+          5,
+          319.94
+        ],
+        "EICHERMOT": [
+          1,
+          16.07
+        ],
+        "TRENT": [
+          1,
+          124.02
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          124.02
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.02
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:55",
+          "exit_price": 1179.05,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 11790.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23686.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.63
+          },
+          "total_charges": 12.63,
+          "net_pnl": 92.37,
+          "r_multiple": 1.07
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "14:55",
+          "exit_price": 1838.0,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 54.6,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11028.0,
+            "total_turnover": 22001.4,
+            "brokerage": 6.6,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.73
+          },
+          "total_charges": 11.73,
+          "net_pnl": 42.87,
+          "r_multiple": 0.59
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "14:55",
+          "exit_price": 7775.9,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 24.35,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7775.9,
+            "total_turnover": 15527.45,
+            "brokerage": 4.66,
+            "stt": 1.94,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.28
+          },
+          "total_charges": 8.28,
+          "net_pnl": 16.07,
+          "r_multiple": 0.35
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "11:45",
+          "exit_price": 2788.9,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 136.0,
+          "charges": {
+            "buy_turnover": 11155.6,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22447.2,
+            "brokerage": 6.74,
+            "stt": 2.82,
+            "exchange_txn": 0.71,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.33,
+            "total_charges": 11.98
+          },
+          "total_charges": 11.98,
+          "net_pnl": 124.02,
+          "r_multiple": 1.35
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:55",
+          "exit_price": 1744.65,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 77.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.550000000001,
+            "total_turnover": 24348.100000000002,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.02,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "fresh_signals_from_0950": {
+      "total_trades": 9,
+      "net_pnl": 399.01,
+      "total_charges": 110.29,
+      "profit_pct": 2.66,
+      "breakdown": {
+        "SELL": [
+          2,
+          138.56
+        ],
+        "JSWSTEEL": [
+          1,
+          92.37
+        ],
+        "early": [
+          4,
+          156.9
+        ],
+        "EOD_FLATTEN_1455": [
+          8,
+          352.82
+        ],
+        "BUY": [
+          7,
+          260.45
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "BHARTIARTL": [
+          1,
+          42.87
+        ],
+        "late": [
+          5,
+          242.11
+        ],
+        "EICHERMOT": [
+          1,
+          16.07
+        ],
+        "TRENT": [
+          1,
+          46.19
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          46.19
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.02
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:55",
+          "exit_price": 1179.05,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 11790.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23686.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.63
+          },
+          "total_charges": 12.63,
+          "net_pnl": 92.37,
+          "r_multiple": 1.07
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "14:55",
+          "exit_price": 1838.0,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 54.6,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11028.0,
+            "total_turnover": 22001.4,
+            "brokerage": 6.6,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.73
+          },
+          "total_charges": 11.73,
+          "net_pnl": 42.87,
+          "r_multiple": 0.59
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "14:55",
+          "exit_price": 7775.9,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 24.35,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7775.9,
+            "total_turnover": 15527.45,
+            "brokerage": 4.66,
+            "stt": 1.94,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.28
+          },
+          "total_charges": 8.28,
+          "net_pnl": 16.07,
+          "r_multiple": 0.35
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "13:50",
+          "exit_price": 2808.35,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 58.2,
+          "charges": {
+            "buy_turnover": 11233.4,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22525.0,
+            "brokerage": 6.76,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.01
+          },
+          "total_charges": 12.01,
+          "net_pnl": 46.19,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:55",
+          "exit_price": 1744.65,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 77.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.550000000001,
+            "total_turnover": 24348.100000000002,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.02,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "stop_entries_1130": {
+      "total_trades": 6,
+      "net_pnl": 314.16,
+      "total_charges": 77.99,
+      "profit_pct": 2.09,
+      "breakdown": {
+        "SELL": [
+          2,
+          138.56
+        ],
+        "JSWSTEEL": [
+          1,
+          92.37
+        ],
+        "early": [
+          2,
+          88.12
+        ],
+        "EOD_FLATTEN_1455": [
+          5,
+          267.97
+        ],
+        "BUY": [
+          4,
+          175.6
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "HEROMOTOCO": [
+          1,
+          26.72
+        ],
+        "late": [
+          4,
+          226.04
+        ],
+        "TRENT": [
+          1,
+          46.19
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          46.19
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.02
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:55",
+          "exit_price": 1179.05,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 11790.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23686.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.63
+          },
+          "total_charges": 12.63,
+          "net_pnl": 92.37,
+          "r_multiple": 1.07
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "13:50",
+          "exit_price": 2808.35,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 58.2,
+          "charges": {
+            "buy_turnover": 11233.4,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22525.0,
+            "brokerage": 6.76,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.01
+          },
+          "total_charges": 12.01,
+          "net_pnl": 46.19,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:55",
+          "exit_price": 1744.65,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 77.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.550000000001,
+            "total_turnover": 24348.100000000002,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.02,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "exit_1400": {
+      "total_trades": 9,
+      "net_pnl": 404.88,
+      "total_charges": 110.32,
+      "profit_pct": 2.7,
+      "breakdown": {
+        "SELL": [
+          2,
+          118.55
+        ],
+        "JSWSTEEL": [
+          1,
+          72.36
+        ],
+        "early": [
+          4,
+          161.18
+        ],
+        "EOD_FLATTEN_1400": [
+          8,
+          358.69
+        ],
+        "BUY": [
+          7,
+          286.33
+        ],
+        "HDFCLIFE": [
+          1,
+          -19.54
+        ],
+        "HEROMOTOCO": [
+          2,
+          61.22
+        ],
+        "BHARTIARTL": [
+          1,
+          67.46
+        ],
+        "late": [
+          5,
+          243.7
+        ],
+        "EICHERMOT": [
+          1,
+          14.57
+        ],
+        "TRENT": [
+          1,
+          46.19
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          46.19
+        ],
+        "HINDALCO": [
+          1,
+          63.62
+        ],
+        "BAJAJFINSV": [
+          1,
+          99.0
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:00",
+          "exit_price": 1181.05,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 85.0,
+          "charges": {
+            "buy_turnover": 11810.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23706.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.76,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.64
+          },
+          "total_charges": 12.64,
+          "net_pnl": 72.36,
+          "r_multiple": 0.86
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:00",
+          "exit_price": 750.3,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": -5.95,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12755.099999999999,
+            "total_turnover": 25516.149999999998,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.59
+          },
+          "total_charges": 13.59,
+          "net_pnl": -19.54,
+          "r_multiple": -0.06
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:00",
+          "exit_price": 5781.3,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 53.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11562.6,
+            "total_turnover": 23072.0,
+            "brokerage": 6.92,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.3
+          },
+          "total_charges": 12.3,
+          "net_pnl": 40.9,
+          "r_multiple": 0.61
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "14:00",
+          "exit_price": 1842.1,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 79.2,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11052.599999999999,
+            "total_turnover": 22026.0,
+            "brokerage": 6.61,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.74
+          },
+          "total_charges": 11.74,
+          "net_pnl": 67.46,
+          "r_multiple": 0.86
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:00",
+          "exit_price": 5110.55,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 31.2,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10221.1,
+            "total_turnover": 20411.0,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 20.32,
+          "r_multiple": 0.38
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "14:00",
+          "exit_price": 7774.4,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 22.85,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7774.4,
+            "total_turnover": 15525.95,
+            "brokerage": 4.66,
+            "stt": 1.94,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.28
+          },
+          "total_charges": 8.28,
+          "net_pnl": 14.57,
+          "r_multiple": 0.33
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "13:50",
+          "exit_price": 2808.35,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 58.2,
+          "charges": {
+            "buy_turnover": 11233.4,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22525.0,
+            "brokerage": 6.76,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.01
+          },
+          "total_charges": 12.01,
+          "net_pnl": 46.19,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:00",
+          "exit_price": 995.4,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 79.5,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14931.0,
+            "total_turnover": 29782.5,
+            "brokerage": 8.94,
+            "stt": 3.73,
+            "exchange_txn": 0.94,
+            "sebi": 0.02,
+            "gst": 1.78,
+            "stamp_duty": 0.45,
+            "total_charges": 15.88
+          },
+          "total_charges": 15.88,
+          "net_pnl": 63.62,
+          "r_multiple": 0.82
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:00",
+          "exit_price": 1749.65,
+          "exit_reason": "EOD_FLATTEN_1400",
+          "gross_pnl": 112.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12247.550000000001,
+            "total_turnover": 24383.100000000002,
+            "brokerage": 7.31,
+            "stt": 3.06,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 13.0
+          },
+          "total_charges": 13.0,
+          "net_pnl": 99.0,
+          "r_multiple": 1.22
+        }
+      ]
+    },
+    "volume_1.8_2.0": {
+      "total_trades": 12,
+      "net_pnl": 462.9,
+      "total_charges": 147.2,
+      "profit_pct": 3.09,
+      "breakdown": {
+        "SELL": [
+          4,
+          216.16
+        ],
+        "TITAN": [
+          1,
+          30.96
+        ],
+        "early": [
+          6,
+          234.5
+        ],
+        "EOD_FLATTEN_1455": [
+          10,
+          370.07
+        ],
+        "JSWSTEEL": [
+          1,
+          92.37
+        ],
+        "BUY": [
+          8,
+          246.74
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "KOTAKBANK": [
+          1,
+          46.64
+        ],
+        "FEE_LOCK_STOP": [
+          2,
+          92.83
+        ],
+        "BHARTIARTL": [
+          1,
+          42.87
+        ],
+        "late": [
+          6,
+          228.4
+        ],
+        "EICHERMOT": [
+          2,
+          2.36
+        ],
+        "TRENT": [
+          1,
+          46.19
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.02
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-10-28",
+          "symbol": "TITAN",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 3721.5,
+          "entry_price": 3720.95,
+          "exit_time": "14:55",
+          "exit_price": 3709.25,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 46.8,
+          "charges": {
+            "buy_turnover": 14837.0,
+            "sell_turnover": 14883.8,
+            "total_turnover": 29720.8,
+            "brokerage": 8.92,
+            "stt": 3.72,
+            "exchange_txn": 0.94,
+            "sebi": 0.02,
+            "gst": 1.78,
+            "stamp_duty": 0.45,
+            "total_charges": 15.84
+          },
+          "total_charges": 15.84,
+          "net_pnl": 30.96,
+          "r_multiple": 0.51
+        },
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:55",
+          "exit_price": 1179.05,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 11790.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23686.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.63
+          },
+          "total_charges": 12.63,
+          "net_pnl": 92.37,
+          "r_multiple": 1.07
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-13",
+          "symbol": "KOTAKBANK",
+          "side": "SELL",
+          "qty": 32,
+          "entry_time": "10:55",
+          "signal_time": "10:55",
+          "signal_price": 369.0,
+          "entry_price": 368.95,
+          "exit_time": "14:15",
+          "exit_price": 367.1,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 59.2,
+          "charges": {
+            "buy_turnover": 11747.2,
+            "sell_turnover": 11806.4,
+            "total_turnover": 23553.6,
+            "brokerage": 7.06,
+            "stt": 2.95,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.41,
+            "stamp_duty": 0.35,
+            "total_charges": 12.56
+          },
+          "total_charges": 12.56,
+          "net_pnl": 46.64,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "14:55",
+          "exit_price": 1838.0,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 54.6,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11028.0,
+            "total_turnover": 22001.4,
+            "brokerage": 6.6,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.73
+          },
+          "total_charges": 11.73,
+          "net_pnl": 42.87,
+          "r_multiple": 0.59
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "14:55",
+          "exit_price": 7775.9,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 24.35,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7775.9,
+            "total_turnover": 15527.45,
+            "brokerage": 4.66,
+            "stt": 1.94,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.28
+          },
+          "total_charges": 8.28,
+          "net_pnl": 16.07,
+          "r_multiple": 0.35
+        },
+        {
+          "date": "2026-08-05",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "10:50",
+          "signal_time": "10:50",
+          "signal_price": 7980.0,
+          "entry_price": 7985.6,
+          "exit_time": "14:55",
+          "exit_price": 7980.4,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": -5.2,
+          "charges": {
+            "buy_turnover": 7985.6,
+            "sell_turnover": 7980.4,
+            "total_turnover": 15966.0,
+            "brokerage": 4.79,
+            "stt": 2.0,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.96,
+            "stamp_duty": 0.24,
+            "total_charges": 8.51
+          },
+          "total_charges": 8.51,
+          "net_pnl": -13.71,
+          "r_multiple": -0.07
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "13:50",
+          "exit_price": 2808.35,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 58.2,
+          "charges": {
+            "buy_turnover": 11233.4,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22525.0,
+            "brokerage": 6.76,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.01
+          },
+          "total_charges": 12.01,
+          "net_pnl": 46.19,
+          "r_multiple": 0.58
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:55",
+          "exit_price": 1744.65,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 77.0,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.550000000001,
+            "total_turnover": 24348.100000000002,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.02,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "volume_1.8_2.0_trail": {
+      "total_trades": 12,
+      "net_pnl": 613.1,
+      "total_charges": 147.2,
+      "profit_pct": 4.09,
+      "breakdown": {
+        "SELL": [
+          4,
+          301.39
+        ],
+        "TITAN": [
+          1,
+          59.77
+        ],
+        "early": [
+          6,
+          319.51
+        ],
+        "TRAILING_STOP": [
+          6,
+          400.96
+        ],
+        "JSWSTEEL": [
+          1,
+          88.36
+        ],
+        "FEE_LOCK_STOP": [
+          1,
+          88.36
+        ],
+        "BUY": [
+          8,
+          311.71
+        ],
+        "HDFCLIFE": [
+          1,
+          -4.25
+        ],
+        "EOD_FLATTEN_1455": [
+          5,
+          123.78
+        ],
+        "HEROMOTOCO": [
+          2,
+          52.63
+        ],
+        "KOTAKBANK": [
+          1,
+          83.46
+        ],
+        "BHARTIARTL": [
+          1,
+          66.26
+        ],
+        "EICHERMOT": [
+          2,
+          43.59
+        ],
+        "late": [
+          6,
+          293.59
+        ],
+        "TRENT": [
+          1,
+          69.8
+        ],
+        "HINDALCO": [
+          1,
+          89.11
+        ],
+        "BAJAJFINSV": [
+          1,
+          64.37
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-10-28",
+          "symbol": "TITAN",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 3721.5,
+          "entry_price": 3720.95,
+          "exit_time": "11:30",
+          "exit_price": 3702.05,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 75.6,
+          "charges": {
+            "buy_turnover": 14808.2,
+            "sell_turnover": 14883.8,
+            "total_turnover": 29692.0,
+            "brokerage": 8.91,
+            "stt": 3.72,
+            "exchange_txn": 0.94,
+            "sebi": 0.02,
+            "gst": 1.78,
+            "stamp_duty": 0.44,
+            "total_charges": 15.83
+          },
+          "total_charges": 15.83,
+          "net_pnl": 59.77,
+          "r_multiple": 0.83
+        },
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 10,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.55,
+          "exit_time": "14:50",
+          "exit_price": 1179.45,
+          "exit_reason": "FEE_LOCK_STOP",
+          "gross_pnl": 101.0,
+          "charges": {
+            "buy_turnover": 11794.5,
+            "sell_turnover": 11895.5,
+            "total_turnover": 23690.0,
+            "brokerage": 7.11,
+            "stt": 2.97,
+            "exchange_txn": 0.76,
+            "sebi": 0.02,
+            "gst": 1.42,
+            "stamp_duty": 0.35,
+            "total_charges": 12.64
+          },
+          "total_charges": 12.64,
+          "net_pnl": 88.36,
+          "r_multiple": 1.03
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 17,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.65,
+          "exit_time": "14:55",
+          "exit_price": 751.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 9.35,
+          "charges": {
+            "buy_turnover": 12761.05,
+            "sell_turnover": 12770.400000000001,
+            "total_turnover": 25531.45,
+            "brokerage": 7.66,
+            "stt": 3.19,
+            "exchange_txn": 0.82,
+            "sebi": 0.02,
+            "gst": 1.52,
+            "stamp_duty": 0.38,
+            "total_charges": 13.6
+          },
+          "total_charges": 13.6,
+          "net_pnl": -4.25,
+          "r_multiple": 0.09
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5754.7,
+          "exit_time": "14:55",
+          "exit_price": 5773.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 38.2,
+          "charges": {
+            "buy_turnover": 11509.4,
+            "sell_turnover": 11547.6,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 25.91,
+          "r_multiple": 0.44
+        },
+        {
+          "date": "2026-03-13",
+          "symbol": "KOTAKBANK",
+          "side": "SELL",
+          "qty": 32,
+          "entry_time": "10:55",
+          "signal_time": "10:55",
+          "signal_price": 369.0,
+          "entry_price": 368.95,
+          "exit_time": "12:35",
+          "exit_price": 365.95,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 96.0,
+          "charges": {
+            "buy_turnover": 11710.4,
+            "sell_turnover": 11806.4,
+            "total_turnover": 23516.8,
+            "brokerage": 7.05,
+            "stt": 2.95,
+            "exchange_txn": 0.75,
+            "sebi": 0.02,
+            "gst": 1.41,
+            "stamp_duty": 0.35,
+            "total_charges": 12.54
+          },
+          "total_charges": 12.54,
+          "net_pnl": 83.46,
+          "r_multiple": 0.94
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1828.9,
+          "exit_time": "12:40",
+          "exit_price": 1841.9,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 78.0,
+          "charges": {
+            "buy_turnover": 10973.400000000001,
+            "sell_turnover": 11051.400000000001,
+            "total_turnover": 22024.800000000003,
+            "brokerage": 6.61,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.74
+          },
+          "total_charges": 11.74,
+          "net_pnl": 66.26,
+          "r_multiple": 0.85
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "11:30",
+          "signal_time": "11:30",
+          "signal_price": 7751.0,
+          "entry_price": 7751.55,
+          "exit_time": "12:00",
+          "exit_price": 7817.15,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 65.6,
+          "charges": {
+            "buy_turnover": 7751.55,
+            "sell_turnover": 7817.15,
+            "total_turnover": 15568.7,
+            "brokerage": 4.68,
+            "stt": 1.95,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.93,
+            "stamp_duty": 0.23,
+            "total_charges": 8.3
+          },
+          "total_charges": 8.3,
+          "net_pnl": 57.3,
+          "r_multiple": 0.95
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5094.95,
+          "exit_time": "14:55",
+          "exit_price": 5113.75,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 37.6,
+          "charges": {
+            "buy_turnover": 10189.9,
+            "sell_turnover": 10227.5,
+            "total_turnover": 20417.4,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 26.72,
+          "r_multiple": 0.46
+        },
+        {
+          "date": "2026-08-05",
+          "symbol": "EICHERMOT",
+          "side": "BUY",
+          "qty": 1,
+          "entry_time": "10:50",
+          "signal_time": "10:50",
+          "signal_price": 7980.0,
+          "entry_price": 7985.6,
+          "exit_time": "14:55",
+          "exit_price": 7980.4,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": -5.2,
+          "charges": {
+            "buy_turnover": 7985.6,
+            "sell_turnover": 7980.4,
+            "total_turnover": 15966.0,
+            "brokerage": 4.79,
+            "stt": 2.0,
+            "exchange_txn": 0.5,
+            "sebi": 0.02,
+            "gst": 0.96,
+            "stamp_duty": 0.24,
+            "total_charges": 8.51
+          },
+          "total_charges": 8.51,
+          "net_pnl": -13.71,
+          "r_multiple": -0.07
+        },
+        {
+          "date": "2026-09-07",
+          "symbol": "TRENT",
+          "side": "SELL",
+          "qty": 4,
+          "entry_time": "10:15",
+          "signal_time": "10:15",
+          "signal_price": 2823.6,
+          "entry_price": 2822.9,
+          "exit_time": "11:20",
+          "exit_price": 2802.45,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 81.8,
+          "charges": {
+            "buy_turnover": 11209.8,
+            "sell_turnover": 11291.6,
+            "total_turnover": 22501.4,
+            "brokerage": 6.75,
+            "stt": 2.82,
+            "exchange_txn": 0.72,
+            "sebi": 0.02,
+            "gst": 1.35,
+            "stamp_duty": 0.34,
+            "total_charges": 12.0
+          },
+          "total_charges": 12.0,
+          "net_pnl": 69.8,
+          "r_multiple": 0.81
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 15,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.1,
+          "exit_time": "14:55",
+          "exit_price": 997.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 105.0,
+          "charges": {
+            "buy_turnover": 14851.5,
+            "sell_turnover": 14956.5,
+            "total_turnover": 29808.0,
+            "brokerage": 8.95,
+            "stt": 3.74,
+            "exchange_txn": 0.95,
+            "sebi": 0.02,
+            "gst": 1.79,
+            "stamp_duty": 0.45,
+            "total_charges": 15.89
+          },
+          "total_charges": 15.89,
+          "net_pnl": 89.11,
+          "r_multiple": 1.08
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1733.65,
+          "exit_time": "14:15",
+          "exit_price": 1744.7,
+          "exit_reason": "TRAILING_STOP",
+          "gross_pnl": 77.35,
+          "charges": {
+            "buy_turnover": 12135.550000000001,
+            "sell_turnover": 12212.9,
+            "total_turnover": 24348.45,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 64.37,
+          "r_multiple": 0.84
+        }
+      ]
+    },
+    "wider_fills_10bps": {
+      "total_trades": 7,
+      "net_pnl": 273.52,
+      "total_charges": 86.88,
+      "profit_pct": 1.82,
+      "breakdown": {
+        "SELL": [
+          1,
+          76.83
+        ],
+        "JSWSTEEL": [
+          1,
+          76.83
+        ],
+        "early": [
+          4,
+          121.81
+        ],
+        "EOD_FLATTEN_1455": [
+          7,
+          273.52
+        ],
+        "BUY": [
+          6,
+          196.69
+        ],
+        "HDFCLIFE": [
+          1,
+          -10.4
+        ],
+        "HEROMOTOCO": [
+          2,
+          39.73
+        ],
+        "BHARTIARTL": [
+          1,
+          36.27
+        ],
+        "late": [
+          3,
+          151.71
+        ],
+        "HINDALCO": [
+          1,
+          74.77
+        ],
+        "BAJAJFINSV": [
+          1,
+          56.32
+        ]
+      },
+      "trades": [
+        {
+          "date": "2025-11-04",
+          "symbol": "JSWSTEEL",
+          "side": "SELL",
+          "qty": 9,
+          "entry_time": "10:40",
+          "signal_time": "10:40",
+          "signal_price": 1189.6,
+          "entry_price": 1189.2,
+          "exit_time": "14:55",
+          "exit_price": 1179.4,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 88.2,
+          "charges": {
+            "buy_turnover": 10614.6,
+            "sell_turnover": 10702.800000000001,
+            "total_turnover": 21317.4,
+            "brokerage": 6.39,
+            "stt": 2.68,
+            "exchange_txn": 0.68,
+            "sebi": 0.02,
+            "gst": 1.28,
+            "stamp_duty": 0.32,
+            "total_charges": 11.37
+          },
+          "total_charges": 11.37,
+          "net_pnl": 76.83,
+          "r_multiple": 0.96
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HDFCLIFE",
+          "side": "BUY",
+          "qty": 16,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 750.6,
+          "entry_price": 750.85,
+          "exit_time": "14:55",
+          "exit_price": 751.0,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 2.4,
+          "charges": {
+            "buy_turnover": 12013.6,
+            "sell_turnover": 12016.0,
+            "total_turnover": 24029.6,
+            "brokerage": 7.2,
+            "stt": 3.0,
+            "exchange_txn": 0.76,
+            "sebi": 0.02,
+            "gst": 1.44,
+            "stamp_duty": 0.36,
+            "total_charges": 12.8
+          },
+          "total_charges": 12.8,
+          "net_pnl": -10.4,
+          "r_multiple": 0.02
+        },
+        {
+          "date": "2025-12-31",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:55",
+          "signal_time": "11:55",
+          "signal_price": 5753.5,
+          "entry_price": 5756.4,
+          "exit_time": "14:55",
+          "exit_price": 5772.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 31.4,
+          "charges": {
+            "buy_turnover": 11512.8,
+            "sell_turnover": 11544.2,
+            "total_turnover": 23057.0,
+            "brokerage": 6.91,
+            "stt": 2.89,
+            "exchange_txn": 0.74,
+            "sebi": 0.02,
+            "gst": 1.38,
+            "stamp_duty": 0.35,
+            "total_charges": 12.29
+          },
+          "total_charges": 12.29,
+          "net_pnl": 19.11,
+          "r_multiple": 0.35
+        },
+        {
+          "date": "2026-03-25",
+          "symbol": "BHARTIARTL",
+          "side": "BUY",
+          "qty": 6,
+          "entry_time": "11:40",
+          "signal_time": "11:40",
+          "signal_price": 1828.5,
+          "entry_price": 1829.45,
+          "exit_time": "14:55",
+          "exit_price": 1837.45,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 48.0,
+          "charges": {
+            "buy_turnover": 10976.7,
+            "sell_turnover": 11024.7,
+            "total_turnover": 22001.4,
+            "brokerage": 6.6,
+            "stt": 2.76,
+            "exchange_txn": 0.7,
+            "sebi": 0.02,
+            "gst": 1.32,
+            "stamp_duty": 0.33,
+            "total_charges": 11.73
+          },
+          "total_charges": 11.73,
+          "net_pnl": 36.27,
+          "r_multiple": 0.5
+        },
+        {
+          "date": "2026-07-27",
+          "symbol": "HEROMOTOCO",
+          "side": "BUY",
+          "qty": 2,
+          "entry_time": "11:10",
+          "signal_time": "11:10",
+          "signal_price": 5095.0,
+          "entry_price": 5096.45,
+          "exit_time": "14:55",
+          "exit_price": 5112.2,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 31.5,
+          "charges": {
+            "buy_turnover": 10192.9,
+            "sell_turnover": 10224.4,
+            "total_turnover": 20417.3,
+            "brokerage": 6.13,
+            "stt": 2.56,
+            "exchange_txn": 0.65,
+            "sebi": 0.02,
+            "gst": 1.22,
+            "stamp_duty": 0.31,
+            "total_charges": 10.88
+          },
+          "total_charges": 10.88,
+          "net_pnl": 20.62,
+          "r_multiple": 0.37
+        },
+        {
+          "date": "2026-09-23",
+          "symbol": "HINDALCO",
+          "side": "BUY",
+          "qty": 14,
+          "entry_time": "11:25",
+          "signal_time": "11:25",
+          "signal_price": 989.9,
+          "entry_price": 990.4,
+          "exit_time": "14:55",
+          "exit_price": 996.8,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 89.6,
+          "charges": {
+            "buy_turnover": 13865.6,
+            "sell_turnover": 13955.199999999999,
+            "total_turnover": 27820.8,
+            "brokerage": 8.35,
+            "stt": 3.49,
+            "exchange_txn": 0.88,
+            "sebi": 0.02,
+            "gst": 1.67,
+            "stamp_duty": 0.42,
+            "total_charges": 14.83
+          },
+          "total_charges": 14.83,
+          "net_pnl": 74.77,
+          "r_multiple": 0.94
+        },
+        {
+          "date": "2026-10-09",
+          "symbol": "BAJAJFINSV",
+          "side": "BUY",
+          "qty": 7,
+          "entry_time": "11:20",
+          "signal_time": "11:20",
+          "signal_price": 1733.1,
+          "entry_price": 1734.2,
+          "exit_time": "14:55",
+          "exit_price": 1744.1,
+          "exit_reason": "EOD_FLATTEN_1455",
+          "gross_pnl": 69.3,
+          "charges": {
+            "buy_turnover": 12139.4,
+            "sell_turnover": 12208.699999999999,
+            "total_turnover": 24348.1,
+            "brokerage": 7.3,
+            "stt": 3.05,
+            "exchange_txn": 0.78,
+            "sebi": 0.02,
+            "gst": 1.46,
+            "stamp_duty": 0.36,
+            "total_charges": 12.98
+          },
+          "total_charges": 12.98,
+          "net_pnl": 56.32,
+          "r_multiple": 0.73
+        }
+      ]
+    }
+  }
+}

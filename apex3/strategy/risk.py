@@ -93,7 +93,7 @@ def verified_option_stop_price(order: Optional[OrderState], expected_quantity: i
     """Return an option SL limit only when the broker confirms full-quantity protection is active."""
     if order is None or expected_quantity <= 0:
         return 0.0
-    if order.status not in (OrderStatus.TRIGGER_PENDING, OrderStatus.OPEN):
+    if order.status != OrderStatus.TRIGGER_PENDING:
         return 0.0
 
     request = getattr(order, "request", None)
@@ -105,7 +105,9 @@ def verified_option_stop_price(order: Optional[OrderState], expected_quantity: i
     if pending_quantity <= 0:
         pending_quantity = max(0, requested_quantity - filled_quantity)
     price = float(getattr(request, "price", 0.0) or 0.0)
-    if pending_quantity != expected_quantity or price <= 0.0:
+    if (pending_quantity != expected_quantity or not math.isfinite(price) or price <= 0.0
+            or request.exchange != "NFO" or request.side.value != "SELL"
+            or not price < request.trigger_price):
         return 0.0
     return price
 

@@ -188,7 +188,7 @@
     </main>
 
     <script>
-        let OPERATOR_TOKEN = "{{ operator_token }}" || localStorage.getItem('apex3_operator_token') || sessionStorage.getItem('apex3_operator_token') || "apex3_operator_live_2026";
+        let OPERATOR_TOKEN = "{{ operator_token }}" || localStorage.getItem('apex3_operator_token') || sessionStorage.getItem('apex3_operator_token') || "";
 
         if (OPERATOR_TOKEN) {
             localStorage.setItem('apex3_operator_token', OPERATOR_TOKEN);

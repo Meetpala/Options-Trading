@@ -106,12 +106,22 @@ The live execution pipeline enforces strict zero-leakage broker safeguards:
 
 ---
 
-## 5. Mandatory Verification Protocol & Benchmarks
+## 5. Mandatory Core Strategy Change Gate (1-Year FD Benchmark Rule)
+**PERMANENT STRATEGY GOVERNANCE RULE**:
+* **Never modify core trading logic** (`@apex3/strategy/signal.py`, `@apex3/strategy/regime.py`, `@apex3/strategy/trail.py`, entry/exit signal rules in `@apex3/strategy/engine.py`, or signal parameters in `@apex3/config.yaml`) **UNLESS** the full 1-year conservative historical audit (`backtest_1year.py` after all Zerodha brokerage + statutory charges) **strictly beats the 1-Year Bank Fixed Deposit (FD) return benchmark ($\ge 7.00\%$ annualized Net ROI)**.
+* Specifically:
+  1. Run `.venv\Scripts\python.exe backtest_1year.py --enforce-fd-gate` across at least the past 1 year (~246–252 sessions).
+  2. Net Realized Annual ROI **MUST** strictly exceed `7.00%` (`beats_fd_1y == True` and `fd_alpha_pct > 0.0`).
+  3. If a proposed change to core trading logic does NOT beat 1-Year FD returns (`<= 7.00%` net ROI), **reject the change and keep the existing core logic locked**.
+
+---
+
+## 6. Mandatory Verification Protocol & Benchmarks
 Before declaring any changes complete on `@apex3/` or `@backtest_3months.py`:
 
 1. **Terminal Command Execution**:
    ```powershell
-   python backtest_3months.py
+   .venv\Scripts\python.exe backtest_3months.py
    ```
 2. **Verified 57-Session Conservative 3-Month Benchmark**:
    * **Starting Capital**: ₹15,000.00 (4.0x leverage = ₹57,000 buying power, 2 slots)
@@ -128,6 +138,6 @@ Before declaring any changes complete on `@apex3/` or `@backtest_3months.py`:
      * October 2026: 3 trades, 100.0% win rate, ₹+118.41 net
 3. **Unit Test Verification**:
    ```powershell
-   pytest apex3/tests -q
+   .venv\Scripts\python.exe -m pytest apex3/tests -q
    ```
-   * All 72 unit tests (including `test_live_blockers.py` and `test_radar_conviction.py`) must pass with **0 failures and 0 errors**.
+   * All unit tests (including `test_live_blockers.py`, `test_radar_conviction.py`, `test_options_engine.py`, and `test_institutional_hardening.py`) must pass with **0 failures and 0 errors**.

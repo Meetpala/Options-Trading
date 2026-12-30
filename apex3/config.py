@@ -272,7 +272,7 @@ class ScheduleConfig:
 class RateLimitsConfig:
     orders_per_second: int = 10
     orders_per_minute: int = 200
-    quotes_per_second: int = 5
+    quotes_per_second: int = 1
     historical_per_second: int = 3
     general_per_second: int = 10
 
@@ -346,6 +346,8 @@ class AppConfig:
     daily_max_loss_pct: float = 0.0160
     bound_loss_with_charges: bool = True
     max_fee_to_profit_ratio: float = 0.18
+    fd_benchmark_annual_pct: float = 7.0
+    require_beat_1y_fd_for_logic_change: bool = True
     universe: UniverseConfig = field(default_factory=UniverseConfig)
     sessions: SessionsConfig = field(default_factory=SessionsConfig)
     gates: GatesConfig = field(default_factory=GatesConfig)
@@ -600,6 +602,8 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
         daily_max_loss_pct=daily_max_loss,
         bound_loss_with_charges=bound_loss,
         max_fee_to_profit_ratio=max_fee_ratio,
+        fd_benchmark_annual_pct=float(acc_raw.get("fd_benchmark_annual_pct", raw.get("fd_benchmark_annual_pct", 7.0))),
+        require_beat_1y_fd_for_logic_change=bool(acc_raw.get("require_beat_1y_fd_for_logic_change", raw.get("require_beat_1y_fd_for_logic_change", True))),
         universe=universe_config,
         sessions=sessions_config,
         gates=gates_config,
@@ -703,7 +707,7 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
         rate_limits=RateLimitsConfig(
             orders_per_second=int(rate_limits_raw.get("orders_per_second", 10)),
             orders_per_minute=int(rate_limits_raw.get("orders_per_minute", 200)),
-            quotes_per_second=int(rate_limits_raw.get("quotes_per_second", 5)),
+            quotes_per_second=int(rate_limits_raw.get("quotes_per_second", 1)),
             historical_per_second=int(rate_limits_raw.get("historical_per_second", 3)),
             general_per_second=int(rate_limits_raw.get("general_per_second", 10)),
         ),

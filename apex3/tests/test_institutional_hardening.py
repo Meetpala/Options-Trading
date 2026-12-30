@@ -238,3 +238,15 @@ def test_equity_fee_lock_respects_modification_headroom():
 
     engine.evaluate_step(now)
     mock_broker.modify_order.assert_not_called()
+
+
+def test_fd_benchmark_core_governance_rule_present():
+    """Verify 1-year FD benchmark governance rule is encoded in config and core engine."""
+    from apex3.strategy.engine import FD_BENCHMARK_ANNUAL_PCT, REQUIRE_BEAT_1Y_FD_BEFORE_CORE_LOGIC_CHANGE
+
+    cfg = load_config()
+    assert cfg.fd_benchmark_annual_pct == 7.0
+    assert cfg.require_beat_1y_fd_for_logic_change is True
+    assert FD_BENCHMARK_ANNUAL_PCT == 7.0
+    assert REQUIRE_BEAT_1Y_FD_BEFORE_CORE_LOGIC_CHANGE is True
+

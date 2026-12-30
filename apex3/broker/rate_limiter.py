@@ -16,6 +16,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass, field
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -116,8 +117,10 @@ class RateLimiter:
         self,
         rates: Optional[dict[str, float]] = None,
         default_timeout: float = _DEFAULT_TIMEOUT,
+        paced: bool = False,
         **kwargs: float,
     ) -> None:
+        self._paced = paced
         self._default_timeout = default_timeout
         self._rates = dict(_DEFAULT_RATES)
         if rates:
@@ -133,7 +136,7 @@ class RateLimiter:
         for category, rate in self._rates.items():
             self._buckets[category] = _TokenBucket(
                 rate=rate,
-                capacity=rate,  # Burst capacity = 1 second of tokens
+                capacity=1.0 if paced else max(1.0, rate),
             )
 
         logger.info(
@@ -203,8 +206,21 @@ class RateLimiter:
             rate: Requests per second allowed.
         """
         self._rates[category] = rate
-        self._buckets[category] = _TokenBucket(rate=rate, capacity=rate)
+        self._buckets[category] = _TokenBucket(rate=rate, capacity=1.0 if self._paced else max(1.0, rate))
         logger.info("Rate-limit category added/updated: %s=%s/s", category, rate)
+
+    @classmethod
+    def for_broker(cls, limits, *, angel=False):
+        """Space requests evenly. Instantiate separately for each provider."""
+        rates = {
+            "orders": min(10, limits.orders_per_second, 400 / 60, limits.orders_per_minute / 60),
+            "general": min(10, limits.general_per_second),
+            "quotes": min(1, limits.quotes_per_second),
+            "historical": min(5000 / 3600 if angel else 3, limits.historical_per_second),
+        }
+        if min(rates.values()) <= 0:
+            raise ValueError("Broker rate limits must be positive")
+        return cls(rates=rates, paced=True)
 
     def get_rates(self) -> dict[str, float]:
         """Return the current rate configuration.

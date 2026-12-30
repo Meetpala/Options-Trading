@@ -17,6 +17,8 @@ CRITICAL REQUIREMENTS FOR LIVE MODE:
 from __future__ import annotations
 
 import logging
+import math
+import threading
 import os
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
@@ -137,9 +139,14 @@ class KiteAdapter(BrokerInterface):
         access_token: Optional[str] = None,
         live_enabled: bool = False,
         rate_limiter: Optional[RateLimiter] = None,
+        market_data_enabled: bool = True,
     ) -> None:
         self._api_key: str = api_key or os.environ.get("KITE_API_KEY", "")
         self._access_token: str = access_token or os.environ.get("KITE_ACCESS_TOKEN", "")
+        self._quota_lock = threading.Lock()
+        self._order_day = datetime.now(IST).date()
+        self._placements = 0
+        self._changes = {}
         self._explicit_token_passed: bool = access_token is not None
         self._live_enabled: bool = live_enabled
         self.rate_limiter: Optional[RateLimiter] = rate_limiter
@@ -148,7 +155,7 @@ class KiteAdapter(BrokerInterface):
         self._instruments_cache: dict[str, dict[str, dict]] = {}
         self._instrument_info_cache: dict[str, InstrumentInfo] = {}
         self._mis_margin_cache: dict[str, bool] = {}
-        self._quote_permission_denied: bool = False
+        self._quote_permission_denied = not market_data_enabled
         self._cache_date: Optional[str] = None
 
         if _kiteconnect_available and _KiteConnect is not None:
@@ -176,6 +183,24 @@ class KiteAdapter(BrokerInterface):
             return True
         return True
 
+    def _reserve_order_action(self, order_id=None):
+        """Count outbound attempts conservatively within this adapter process."""
+        with self._quota_lock:
+            today = datetime.now(IST).date()
+            if today != self._order_day:
+                self._order_day = today
+                self._placements = 0
+                self._changes.clear()
+            if order_id is None:
+                if self._placements >= 5000:
+                    raise RateLimitTimeoutError("Kite daily placement limit reached")
+                self._placements += 1
+            else:
+                count = self._changes.get(order_id, 0)
+                if count >= 25:
+                    raise RateLimitTimeoutError("Kite modification limit reached")
+                self._changes[order_id] = count + 1
+
     def _require_live(self) -> None:
         """Guard that raises if live mode is disabled."""
         if not self._live_enabled:
@@ -199,11 +224,16 @@ class KiteAdapter(BrokerInterface):
             return self._instruments_cache
 
         today_str = datetime.now(IST).strftime("%Y-%m-%d")
-        if exchange in self._instruments_cache and self._cache_date == today_str:
+        if self._cache_date != today_str:
+            self._instruments_cache.clear()
+            self._instrument_info_cache.clear()
+            self._mis_margin_cache.clear()
+        if exchange in self._instruments_cache:
             return self._instruments_cache[exchange]
 
         self._require_kite()
         try:
+            self._acquire_rate_limit("general")
             raw_list = self._kite.instruments(exchange)
             self._instruments_cache[exchange] = {i["tradingsymbol"]: i for i in raw_list}
             self._cache_date = today_str
@@ -227,9 +257,11 @@ class KiteAdapter(BrokerInterface):
         self._require_kite()
         try:
             try:
+                self._acquire_rate_limit("general")
                 margins = self._kite.margins(segment=segment)
             except Exception as e:
                 logger.warning("Kite margins failed for segment '%s': %s; falling back to 'equity'", segment, e)
+                self._acquire_rate_limit("general")
                 margins = self._kite.margins(segment="equity")
 
             avail_data = margins.get("available", {})
@@ -267,7 +299,7 @@ class KiteAdapter(BrokerInterface):
     def estimate_order_margin(self, request: OrderRequest) -> OrderMarginEstimate:
         """Estimate margin via Kite's order margin calculator."""
         self._require_kite()
-        self._acquire_rate_limit("orders")
+        self._acquire_rate_limit("general")
         exchange = request.exchange or "NSE"
         order_type_str = request.order_type.value
         params = [{
@@ -316,7 +348,7 @@ class KiteAdapter(BrokerInterface):
 
     def place_order(self, request: OrderRequest) -> str:
         """Place an order via Kite Connect."""
-        if request.order_type in (OrderType.MARKET, OrderType.SL_M):
+        if request.order_type not in (OrderType.LIMIT, OrderType.SL):
             raise ValueError(
                 f"Exchange compliance violation: raw {request.order_type.value} orders are prohibited; "
                 "use bounded LIMIT or SL orders only."
@@ -325,6 +357,15 @@ class KiteAdapter(BrokerInterface):
         self._require_kite()
         self._acquire_rate_limit("orders")
 
+        if request.quantity <= 0 or not math.isfinite(request.price) or request.price <= 0:
+            raise ValueError("Invalid order quantity or limit")
+        if request.order_type == OrderType.SL and (
+            not math.isfinite(request.trigger_price) or request.trigger_price <= 0
+            or (request.side == Side.SELL and request.price > request.trigger_price)
+            or (request.side == Side.BUY and request.price < request.trigger_price)
+        ):
+            raise ValueError("Invalid stop-limit trigger or direction")
+        self._reserve_order_action()
         order_type_str = request.order_type.value
         price = request.price if order_type_str in ("LIMIT", "SL") else None
         trigger_price = request.trigger_price if order_type_str in ("SL", "SL-M") else None
@@ -352,6 +393,8 @@ class KiteAdapter(BrokerInterface):
             trigger_price=trigger_price,
             tag=tag,
         )
+        if not order_id:
+            raise RuntimeError("Missing broker order acknowledgement")
         return str(order_id)
 
     def modify_order(
@@ -363,7 +406,9 @@ class KiteAdapter(BrokerInterface):
         order_type: Optional[str] = None,
     ) -> bool:
         """Modify an order via Kite Connect."""
-        if order_type is not None and str(order_type).upper().strip() in ("MARKET", "SL-M", "SL_M"):
+        if isinstance(order_type, OrderType):
+            order_type = order_type.value
+        if order_type is not None and order_type not in ("LIMIT", "SL"):
             raise ValueError(
                 f"Exchange compliance violation: modifying order to raw {order_type} is prohibited."
             )
@@ -382,6 +427,11 @@ class KiteAdapter(BrokerInterface):
             params["order_type"] = order_type
 
         logger.info("Modifying LIVE Kite order %s: %s", order_id, params)
+        if not order_id or not params or any(
+            not math.isfinite(value) or value <= 0 for value in (price, trigger_price, quantity) if value is not None
+        ):
+            raise ValueError("Invalid modification")
+        self._reserve_order_action(order_id)
         self._kite.modify_order(
             variety="regular",
             order_id=order_id,
@@ -404,7 +454,7 @@ class KiteAdapter(BrokerInterface):
     def get_order_status(self, order_id: str) -> OrderState:
         """Fetch order status from Kite."""
         self._require_kite()
-        self._acquire_rate_limit("orders")
+        self._acquire_rate_limit("general")
         history = self._kite.order_history(order_id)
         if not history:
             raise ValueError(f"No history returned for order {order_id}")
@@ -438,7 +488,7 @@ class KiteAdapter(BrokerInterface):
     def get_orders(self) -> list[OrderState]:
         """Fetch all orders for the current session from Kite."""
         self._require_kite()
-        self._acquire_rate_limit("orders")
+        self._acquire_rate_limit("general")
         raw_orders = self._kite.orders()
         states = []
         for o in raw_orders:
@@ -472,7 +522,7 @@ class KiteAdapter(BrokerInterface):
     def get_trades(self) -> list[dict]:
         """Fetch all executed trades from Kite."""
         self._require_kite()
-        self._acquire_rate_limit("orders")
+        self._acquire_rate_limit("general")
         return self._kite.trades()
 
     # ── Positions ────────────────────────────────────────────────
@@ -480,7 +530,7 @@ class KiteAdapter(BrokerInterface):
     def get_positions(self) -> list[PositionState]:
         """Fetch current positions from Kite."""
         self._require_kite()
-        self._acquire_rate_limit("orders")
+        self._acquire_rate_limit("general")
         raw_pos = self._kite.positions()
         net_pos = raw_pos.get("net", [])
 
@@ -525,7 +575,7 @@ class KiteAdapter(BrokerInterface):
                 continue
             try:
                 strike = round(float(inst.get("strike", 0.0) or 0.0), 2)
-                lot = int(inst.get("lot_size", 1) or 1)
+                lot = int(inst.get("lot_size") or 0)
                 tick = float(inst.get("tick_size", 0.05) or 0.05)
             except Exception:
                 continue
@@ -717,6 +767,9 @@ class KiteAdapter(BrokerInterface):
 
     def get_instrument_info(self, symbol: str, exchange: str = "NSE") -> InstrumentInfo:
         """Fetch instrument metadata and circuit boundaries from Kite."""
+        if self._cache_date and self._cache_date != datetime.now(IST).date().isoformat():
+            self._instrument_info_cache.clear()
+            self._mis_margin_cache.clear()
         cache_key = f"{exchange.upper()}:{symbol}"
         if cache_key in self._instrument_info_cache:
             return self._instrument_info_cache[cache_key]
@@ -775,7 +828,7 @@ class KiteAdapter(BrokerInterface):
                         if symbol in self._mis_margin_cache:
                             mis_eligible = self._mis_margin_cache[symbol]
                         else:
-                            self._acquire_rate_limit("orders")
+                            self._acquire_rate_limit("general")
                             ref_price = float(q_data.get("last_price", 100.0) or 100.0)
                             if ref_price <= 0:
                                 ref_price = 100.0
@@ -860,6 +913,7 @@ class KiteAdapter(BrokerInterface):
                 "error": "No access token configured",
             }
         try:
+            self._acquire_rate_limit("general")
             profile = self._kite.profile()
             uid = profile.get("user_id") if isinstance(profile, dict) else None
             if uid:
@@ -897,6 +951,7 @@ class KiteAdapter(BrokerInterface):
             return False
         if self._access_token:
             try:
+                self._acquire_rate_limit("general")
                 profile = self._kite.profile()
                 if bool(profile and profile.get("user_id")):
                     return True
@@ -914,6 +969,7 @@ class KiteAdapter(BrokerInterface):
                     self._kite.set_access_token(new_token)
                     self._instrument_info_cache.clear()
                     self._mis_margin_cache.clear()
+                    self._acquire_rate_limit("general")
                     profile = self._kite.profile()
                     if bool(profile and profile.get("user_id")):
                         logger.info("Hot-reloaded refreshed KITE_ACCESS_TOKEN from .env successfully.")

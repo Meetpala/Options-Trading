@@ -106,6 +106,8 @@ def run_app():
     config = load_config(args.config)
     if args.mode:
         config.mode = args.mode
+    if args.simulate:
+        config.mode = "paper"
     logger.info("Initializing APEX-3 version 0.1.0 (Mode: %s)...", config.mode.upper())
     notifier = AlertNotifier()
 
@@ -127,17 +129,13 @@ def run_app():
             if not getattr(args, "simulate", False):
                 release_instance_lock()
                 sys.exit(1)
-        rl_rates = {
-            "orders": float(getattr(config.rate_limits, "orders_per_second", 10.0)),
-            "quotes": float(getattr(config.rate_limits, "quotes_per_second", 1.0)),
-            "historical": float(getattr(config.rate_limits, "historical_per_second", 3.0)),
-        }
-        rate_limiter = RateLimiter(rates=rl_rates)
+        rate_limiter = RateLimiter.for_broker(config.rate_limits)
         kite_broker = KiteAdapter(
             api_key=config.secrets.kite_api_key,
             access_token=config.secrets.kite_access_token,
             live_enabled=config.secrets.live_trading_enabled,
             rate_limiter=rate_limiter,
+            market_data_enabled=not bool(config.secrets.angel_api_key),
         )
         if config.secrets.angel_api_key:
             from apex3.broker.angel_data_provider import AngelDataProvider
@@ -148,7 +146,7 @@ def run_app():
                 client_code=config.secrets.angel_client_code,
                 pin=config.secrets.angel_pin,
                 totp_secret=config.secrets.angel_totp_secret,
-                rate_limiter=rate_limiter,
+                rate_limiter=RateLimiter.for_broker(config.rate_limits, angel=True),
             )
             broker = HybridBrokerAdapter(data_provider=angel_data, execution_broker=kite_broker)
         else:
@@ -172,12 +170,7 @@ def run_app():
             from apex3.broker.angel_data_provider import AngelDataProvider
             from apex3.broker.hybrid_adapter import HybridBrokerAdapter
             from apex3.broker.rate_limiter import RateLimiter
-            rl_rates = {
-                "orders": float(getattr(config.rate_limits, "orders_per_second", 10.0)),
-                "quotes": float(getattr(config.rate_limits, "quotes_per_second", 5.0)),
-                "historical": float(getattr(config.rate_limits, "historical_per_second", 3.0)),
-            }
-            rate_limiter = RateLimiter(rates=rl_rates)
+            rate_limiter = RateLimiter.for_broker(config.rate_limits, angel=True)
             angel_data = AngelDataProvider(
                 api_key=config.secrets.angel_api_key,
                 client_code=config.secrets.angel_client_code,
@@ -226,8 +219,7 @@ def run_app():
                 session_tag=engine.session_tag,
                 config=config,
             )
-            radar_cfg = getattr(config, "raw_dict", {}).get("radar", {}) if hasattr(config, "raw_dict") else {}
-            watched = list(radar_cfg.get("core_watchlist", [])) + list(radar_cfg.get("extended_pool", []))
+            watched = engine.get_active_watchlist()
             if not watched:
                 watched = list(config.watchlist.symbols) + list(config.watchlist.scanner_universe)
             rec_status = reconciler.audit_startup_state(watched_symbols=watched, reattach_stops=True)

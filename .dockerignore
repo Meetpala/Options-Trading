@@ -4,4 +4,12 @@
 __pycache__
 *.pyc
 scratch_data
+research
+.env.*
+*.db-*
+*.pkl
 
+.env
+*.db
+info.log
+logs

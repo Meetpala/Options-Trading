@@ -591,7 +591,8 @@ def test_option_entry_respects_combined_open_risk_cap(tmp_path):
 # 2. End-to-End Integration Tests: Bull CE, Bear PE, Spot Trail, Target & EOD
 # =============================================================================
 
-def test_e2e_bull_ce_entry_catastrophic_sl_spot_trail_and_target_exit(tmp_path):
+@pytest.mark.parametrize("failure", [None, "margin", "ack", "status", "stop_ack"])
+def test_e2e_bull_ce_entry_catastrophic_sl_spot_trail_and_target_exit(tmp_path, failure):
     """Full end-to-end Bull breakout: Buy ATM CE (NRML NFO) -> Catastrophic SL -> +1.0R Spot Trail -> 2.0R Spot Target Exit."""
     cfg = load_config()
     cfg.options = OptionsConfig(
@@ -636,8 +637,32 @@ def test_e2e_bull_ce_entry_catastrophic_sl_spot_trail_and_target_exit(tmp_path):
         volume=100_000, timestamp=q_ts, is_fresh=True, total_bid_qty=2250, total_ask_qty=2250, open_interest=80_000,
     ))
 
-    # Step 1: Execute entry cycle
+    # Simulate lost responses after the broker has actually accepted the order.
+    place = broker.place_order
+    def place_then_timeout(req):
+        oid = place(req)
+        if failure == "ack" or (failure == "stop_ack" and req.side == Side.SELL):
+            raise TimeoutError()
+        return oid
+    broker.place_order = MagicMock(side_effect=place_then_timeout)
+    if failure == "margin":
+        broker.estimate_order_margin = MagicMock(side_effect=TimeoutError())
+    if failure == "status":
+        broker.get_order_status = MagicMock(side_effect=TimeoutError())
     decisions = engine.evaluate_step(now)
+    if failure == "margin":
+        broker.place_order.assert_not_called()
+        assert any("OPTION_MARGIN_UNVERIFIED" in d.reason_codes for d in decisions)
+        return
+    if failure in ("ack", "stop_ack"):
+        assert engine.is_paused
+        assert engine.pause_reason == ("OPTION_ENTRY_ACK_UNKNOWN" if failure == "ack" else "OPTION_SL_ACK_UNKNOWN")
+        assert broker.place_order.call_count == (1 if failure == "ack" else 2)
+        return
+    if failure == "status":
+        assert engine.state_machine.positions[ce_sym].phase == PositionPhase.ENTERING
+        broker.place_order.assert_called_once()
+        return
     assert any("OPTION_ENTRY_SUBMITTED" in d.reason_codes for d in decisions), f"Unexpected decisions: {decisions}"
 
     pos = engine.state_machine.positions[ce_sym]

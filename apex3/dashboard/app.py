@@ -54,27 +54,60 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
         static_folder=os.path.join(os.path.dirname(__file__), "static"),
     )
 
-    app.secret_key = (
-        os.environ.get("FLASK_SECRET_KEY")
-        or os.environ.get("DASHBOARD_API_TOKEN")
-        or "apex3_operator_session_secret_2026"
-    )
+    _KNOWN_DEFAULT_TOKENS = ("apex3_operator_live_2026", "replace_with_32_byte_random_hex_token")
+
+    # Never sign session cookies with a constant from the repository: anyone could forge one.
+    app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 
     _runtime_token = secrets.token_hex(16)
+    _token_warning_logged = {"done": False}
 
     def _get_operator_token() -> str:
+        """Operator token = DASHBOARD_API_TOKEN, else a private config value, else a random per-process token.
+
+        The repository default is public knowledge and is never accepted.
+        """
+        env_tok = (os.environ.get("DASHBOARD_API_TOKEN") or "").strip()
+        if env_tok and env_tok not in _KNOWN_DEFAULT_TOKENS:
+            return env_tok
+        cfg_tok = str(getattr(getattr(config, "dashboard", None), "api_token", "") or "").strip()
+        if cfg_tok and cfg_tok not in _KNOWN_DEFAULT_TOKENS:
+            return cfg_tok
         if "PYTEST_CURRENT_TEST" in os.environ:
-            cfg_tok = getattr(getattr(config, "dashboard", None), "api_token", "")
-            return (
-                os.environ.get("DASHBOARD_API_TOKEN")
-                or (cfg_tok if cfg_tok and cfg_tok != "apex3_operator_live_2026" else "")
-                or "apex3_secure_operator_token"
+            return "apex3_secure_operator_token"
+        if not _token_warning_logged["done"]:
+            _token_warning_logged["done"] = True
+            logging.getLogger("apex3.dashboard").warning(
+                "DASHBOARD_API_TOKEN is not set (or is the public default). Operator actions are locked behind a "
+                "random token for this run: %s  -- set DASHBOARD_API_TOKEN in .env to choose your own.",
+                _runtime_token,
             )
-        return (
-            os.environ.get("DASHBOARD_API_TOKEN")
-            or getattr(getattr(config, "dashboard", None), "api_token", "")
-            or "apex3_operator_live_2026"
-        )
+        return _runtime_token
+
+    def _persist_kite_token(token: str) -> None:
+        """Write the day's access token to .env (skipped under pytest so tests never clobber real credentials)."""
+        if "PYTEST_CURRENT_TEST" in os.environ:
+            return
+        try:
+            env_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
+            lines = []
+            if os.path.exists(env_file):
+                with open(env_file, "r", encoding="utf-8") as f:
+                    lines = f.readlines()
+            found = False
+            new_lines = []
+            for line in lines:
+                if line.strip().startswith("KITE_ACCESS_TOKEN="):
+                    new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
+                    found = True
+                else:
+                    new_lines.append(line)
+            if not found:
+                new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
+            with open(env_file, "w", encoding="utf-8") as f:
+                f.writelines(new_lines)
+        except Exception:
+            pass
 
     def _is_authorized() -> bool:
         """Verify operator authorization for state-mutating endpoints and operator dashboard."""
@@ -160,9 +193,11 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
                 kite_ok = bool(engine.broker.is_session_valid())
             except Exception:
                 kite_ok = False
+            from apex3.broker.paper import PaperBroker
+            simulated = isinstance(engine.broker, PaperBroker)
             providers_status = {
-                "zerodha": {"session_valid": kite_ok, "status": "CONNECTED" if kite_ok else "DISCONNECTED", "user_id": "", "error": None},
-                "angel_one": {"session_valid": True, "status": "CONNECTED", "client_code": "", "error": None},
+                "zerodha": {"session_valid": kite_ok, "status": "PAPER_SIMULATION" if simulated else ("CONNECTED" if kite_ok else "DISCONNECTED"), "user_id": "", "error": None},
+                "angel_one": {"session_valid": True, "status": "NOT_CONFIGURED", "client_code": "", "error": None},
             }
 
         zerodha_valid = providers_status.get("zerodha", {}).get("session_valid", False)
@@ -183,6 +218,12 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
         elif not angel_valid:
             action_required = "Angel One re-authentication in progress"
 
+        live_enabled = (
+            config.mode == "live" and config.secrets.live_trading_enabled
+            and providers_status["zerodha"].get("status") != "PAPER_SIMULATION"
+        )
+        if not live_enabled and session_valid:
+            action_required = "Live execution disabled. Broker connectivity alone does not enable trading."
         return jsonify({
             "status": "healthy" if session_valid else "degraded",
             "mode": config.mode.upper(),
@@ -193,7 +234,7 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
             "providers": providers_status,
             "degraded_reasons": degraded_reasons,
             "readiness": {
-                "can_trade_live": session_valid and not getattr(engine, "is_paused", False),
+                "can_trade_live": live_enabled and session_valid and not getattr(engine, "is_paused", False),
                 "action_required": action_required,
             }
         }), (200 if session_valid else 503)
@@ -209,15 +250,6 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
         expected = _get_operator_token()
         if token_param and secrets.compare_digest(token_param, expected):
             session["operator_authorized"] = True
-
-        auth_param = request.args.get("auth", "").strip()
-        if auth_param in ("success", "already_active"):
-            try:
-                exec_b = getattr(engine.broker, "execution_broker", engine.broker)
-                if exec_b.is_session_valid():
-                    session["operator_authorized"] = True
-            except Exception:
-                pass
 
         is_auth = _is_authorized()
         token_to_render = expected if is_auth else ""
@@ -265,26 +297,7 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
                 kite_inst._mis_margin_cache.clear()
 
             # 2. Persist token to .env if writable (never fail login if .env mount is read-only)
-            try:
-                env_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
-                lines = []
-                if os.path.exists(env_file):
-                    with open(env_file, "r", encoding="utf-8") as f:
-                        lines = f.readlines()
-                found = False
-                new_lines = []
-                for line in lines:
-                    if line.strip().startswith("KITE_ACCESS_TOKEN="):
-                        new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
-                        found = True
-                    else:
-                        new_lines.append(line)
-                if not found:
-                    new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
-                with open(env_file, "w", encoding="utf-8") as f:
-                    f.writelines(new_lines)
-            except Exception:
-                pass
+            _persist_kite_token(token)
 
             data_prov = getattr(engine.broker, "data_provider", None)
             if data_prov and hasattr(data_prov, "is_session_valid") and hasattr(data_prov, "authenticate"):
@@ -309,25 +322,16 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
             resp.set_cookie("apex3_auth", _get_operator_token(), httponly=False, samesite="Lax", max_age=86400 * 30)
             return resp
         except Exception as e:
-            try:
-                kite_inst = getattr(engine.broker, "execution_broker", engine.broker)
-                if hasattr(kite_inst, "is_session_valid") and kite_inst.is_session_valid():
-                    session["operator_authorized"] = True
-                    resp = redirect("/?auth=already_active")
-                    resp.set_cookie("apex3_auth", _get_operator_token(), httponly=False, samesite="Lax", max_age=86400 * 30)
-                    return resp
-            except Exception:
-                pass
+            from html import escape
             return (
-                f"<html><body style='font-family:sans-serif;padding:30px;background:#121212;color:#eee;'>"
-                f"<h2 style='color:#ff5252;'>Authentication Notice</h2>"
-                f"<p>{e}</p>"
-                f"<p style='color:#aaa;'>Each Zerodha <code>request_token</code> can only be used <strong>once</strong> and expires within 2–3 minutes. "
-                f"If you refreshed the callback page or took a moment on the login screen, the temporary token was already consumed or timed out.</p>"
-                f"<p style='color:#4caf50;'><strong>Current Status:</strong> Check your dashboard to verify if the session is already active.</p>"
-                f"<a href='/login/kite' style='display:inline-block;padding:10px 20px;background:#007bff;color:#fff;text-decoration:none;border-radius:4px;margin-right:12px;'>Log In Again with Kite</a>"
-                f"<a href='/?token={_get_operator_token()}' style='display:inline-block;padding:10px 20px;background:#333;color:#fff;text-decoration:none;border-radius:4px;'>Go to Dashboard (Auto-Unlock)</a>"
-                f"</body></html>",
+                "<html><body style='font-family:sans-serif;padding:30px;background:#121212;color:#eee;'>"
+                "<h2 style='color:#ff5252;'>Authentication Notice</h2>"
+                f"<p>{escape(str(e))}</p>"
+                "<p style='color:#aaa;'>Each Zerodha <code>request_token</code> can only be used <strong>once</strong> and expires within 2-3 minutes. "
+                "If you refreshed the callback page or took a moment on the login screen, the temporary token was already consumed or timed out.</p>"
+                "<a href='/login/kite' style='display:inline-block;padding:10px 20px;background:#007bff;color:#fff;text-decoration:none;border-radius:4px;margin-right:12px;'>Log In Again with Kite</a>"
+                "<a href='/' style='display:inline-block;padding:10px 20px;background:#333;color:#fff;text-decoration:none;border-radius:4px;'>Go to Dashboard</a>"
+                "</body></html>",
                 500,
             )
 
@@ -349,26 +353,7 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
                 kite_inst._kite.set_access_token(token)
                 kite_inst._access_token = token
 
-            try:
-                env_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
-                lines = []
-                if os.path.exists(env_file):
-                    with open(env_file, "r", encoding="utf-8") as f:
-                        lines = f.readlines()
-                found = False
-                new_lines = []
-                for line in lines:
-                    if line.strip().startswith("KITE_ACCESS_TOKEN="):
-                        new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
-                        found = True
-                    else:
-                        new_lines.append(line)
-                if not found:
-                    new_lines.append(f"KITE_ACCESS_TOKEN={token}\n")
-                with open(env_file, "w", encoding="utf-8") as f:
-                    f.writelines(new_lines)
-            except Exception:
-                pass
+            _persist_kite_token(token)
 
             data_prov = getattr(engine.broker, "data_provider", None)
             if data_prov and hasattr(data_prov, "is_session_valid") and hasattr(data_prov, "authenticate"):
@@ -699,6 +684,8 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
         """Places a safe 1-share AMO test order on Zerodha directly from the VM and cancels it immediately."""
         if not _is_authorized():
             return jsonify({"status": "error", "message": "Unauthorized: valid operator token required"}), 401
+        if os.environ.get("APEX3_ALLOW_TEST_ORDER", "").strip().lower() != "true":
+            return jsonify({"status": "error", "message": "Test orders are disabled. Set APEX3_ALLOW_TEST_ORDER=true in .env to enable."}), 403
 
         api_key = config.secrets.kite_api_key or os.environ.get("KITE_API_KEY", "")
         access_token = os.environ.get("KITE_ACCESS_TOKEN", "")
@@ -714,58 +701,30 @@ def create_app(engine: StrategyEngine, config: AppConfig, journal: Journal) -> F
             kite.set_access_token(access_token)
 
         payload = request.get_json(silent=True) or {}
-        symbol = str(payload.get("symbol") or "IDEA").strip().upper()
-        quantity = int(payload.get("quantity") or 1)
-        product = str(payload.get("product") or "CNC").strip().upper()
-        tag = str(payload.get("tag") or "VM_TEST").strip()
+        symbol = "".join(ch for ch in str(payload.get("symbol") or "IDEA").upper() if ch.isalnum() or ch in "&-")[:20] or "IDEA"
+        # Fixed and not caller-controlled: this endpoint must never be usable to open a real position.
+        quantity = 1
+        product = "CNC"
+        tag = "VMTEST"
 
-        # Dynamic Market Hours vs AMO detection
         from datetime import time as dtime
         now_ist = engine.scheduler.now_ist() if hasattr(engine, "scheduler") else datetime.now(IST)
         is_weekday = now_ist.weekday() < 5
         is_market_open = is_weekday and (dtime(9, 15) <= now_ist.time() <= dtime(15, 30))
-        variety = str(payload.get("variety") or ("regular" if is_market_open else "amo")).strip().lower()
+        variety = "regular" if is_market_open else "amo"
 
-        # Dynamic Price and Circuit Band Resolution
-        custom_price = payload.get("price")
-        if custom_price is not None and float(custom_price) > 0:
-            test_price = float(custom_price)
-        else:
-            inst = None
-            quote = None
-            try:
-                inst = engine.broker.get_instrument_info(symbol)
-                quote = engine.broker.get_quote(symbol)
-            except Exception:
-                pass
-
-            tick = float(getattr(inst, "tick_size", 0.05) or 0.05)
-            low_c = float(getattr(inst, "lower_circuit", 0.0) or 0.0)
-            up_c = float(getattr(inst, "upper_circuit", 0.0) or 0.0)
-            ltp = float(getattr(quote, "last_price", 0.0) or 0.0)
-
-            # Query Kite directly for real-time exchange circuit limits and LTP
-            if kite:
-                try:
-                    kq = kite.quote([f"NSE:{symbol}"]).get(f"NSE:{symbol}", {})
-                    if kq:
-                        if kq.get("lower_circuit_limit"):
-                            low_c = float(kq["lower_circuit_limit"])
-                        if kq.get("upper_circuit_limit"):
-                            up_c = float(kq["upper_circuit_limit"])
-                        if kq.get("last_price"):
-                            ltp = float(kq["last_price"])
-                except Exception:
-                    pass
-
-            from apex3.strategy.trail import round_to_tick
-            if low_c > 0:
-                # Set price strictly at lower circuit boundary (+ 1 tick) to guarantee zero fill risk
-                test_price = round_to_tick(low_c + tick, tick_size=tick)
-            elif ltp > 0:
-                test_price = round_to_tick(ltp * 0.95, tick_size=tick)
-            else:
-                test_price = 11.70 if symbol == "IDEA" else 100.0
+        low_c = 0.0
+        tick = 0.05
+        try:
+            kq = kite.quote([f"NSE:{symbol}"]).get(f"NSE:{symbol}", {})
+            low_c = float(kq.get("lower_circuit_limit") or 0.0)
+        except Exception:
+            low_c = 0.0
+        if low_c <= 0:
+            return jsonify({"status": "error", "message": f"Lower circuit for {symbol} unavailable; refusing to place a test order that could fill"}), 400
+        from apex3.strategy.trail import round_to_tick
+        # A resting buy at the lower circuit cannot fill unless the stock is locked limit-down.
+        test_price = round_to_tick(low_c, tick_size=tick)
 
         try:
             import time

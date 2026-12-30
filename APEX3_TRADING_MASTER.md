@@ -292,3 +292,8 @@ By shifting from an unranked 22-stock universe to the **Elite 10 Institutional T
 - **The 6-month historical audit reveals that 95.3% of long-term drawdown originates from `SBIN` (-₹835.81) and `MARUTI` (-₹602.48)** during the volatile pre-election month of May 2026.
 - **Top performers `JSWSTEEL` and `RELIANCE` delivered unbroken positive net returns across all 6 months.**
 - **Zero manual stock picking is needed**: the universe is permanently codified in [`apex3/config.yaml`](file:///c:/Users/itsme/OneDrive/Desktop/Algo%20Trading/apex3/config.yaml).
+
+---
+
+## 8. Permanent Governance Rule: 1-Year FD Benchmark Gate
+* **Core Trading Logic Lock**: Do **NOT** modify core trading logic (`apex3/strategy/signal.py`, `apex3/strategy/regime.py`, `apex3/strategy/trail.py`, entry/exit logic in `apex3/strategy/engine.py`, or core signal thresholds in `apex3/config.yaml`) **unless** the proposed change strictly beats the **1-Year Fixed Deposit (FD) return benchmark (`> 7.00%` annualized net ROI)** across at least 1 year of backtested sessions (`backtest_1year.py --enforce-fd-gate`) after all Zerodha brokerage and statutory charges.

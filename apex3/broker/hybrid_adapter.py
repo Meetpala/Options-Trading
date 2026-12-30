@@ -59,7 +59,7 @@ class HybridBrokerAdapter(BrokerInterface):
         q = self.data_provider.get_quote(symbol=symbol, exchange=exchange)
         from apex3.broker.paper import PaperBroker
         if isinstance(self.execution_broker, PaperBroker) and q is not None:
-            if q.last_price > 0:
+            if q.is_fresh and q.last_price > 0:
                 self.execution_broker.simulate_tick(symbol, q.last_price)
             self.execution_broker.set_quote(q)
         return q
@@ -74,7 +74,7 @@ class HybridBrokerAdapter(BrokerInterface):
         if isinstance(self.execution_broker, PaperBroker) and isinstance(batch, dict):
             for sym, q in batch.items():
                 if q is not None:
-                    if q.last_price > 0:
+                    if q.is_fresh and q.last_price > 0:
                         self.execution_broker.simulate_tick(sym, q.last_price)
                     self.execution_broker.set_quote(q)
         return batch
@@ -106,7 +106,7 @@ class HybridBrokerAdapter(BrokerInterface):
             merged: list[OptionContractSpec] = []
             for kc in kite_contracts:
                 ac = angel_idx.get((kc.expiry_date, round(kc.strike, 2), kc.option_type))
-                if ac is not None:
+                if ac is not None and ac.angel_token and ac.lot_size == kc.lot_size and kc.lot_size > 0:
                     # Register Zerodha symbol -> Angel token for direct NFO depth lookups
                     if hasattr(self.data_provider, "_nfo_token_cache") and ac.angel_token:
                         self.data_provider._nfo_token_cache[kc.zerodha_symbol] = ac.angel_token
@@ -128,7 +128,9 @@ class HybridBrokerAdapter(BrokerInterface):
             if merged:
                 return merged
 
-        return angel_contracts or kite_contracts
+        # A live order requires an identical tradable contract at both brokers.
+        from apex3.broker.paper import PaperBroker
+        return angel_contracts if isinstance(self.execution_broker, PaperBroker) else []
 
     def get_option_quotes_batch(self, contracts: list[Any]) -> dict[str, Quote]:
         """Fetch live FULL NFO option depth from Angel One keyed by Zerodha tradingsymbol."""
@@ -141,7 +143,7 @@ class HybridBrokerAdapter(BrokerInterface):
         if isinstance(self.execution_broker, PaperBroker) and isinstance(batch, dict):
             for sym, q in batch.items():
                 if q is not None:
-                    if q.last_price > 0:
+                    if q.is_fresh and q.last_price > 0:
                         self.execution_broker.simulate_tick(sym, q.last_price)
                     self.execution_broker.set_quote(q)
         return batch
@@ -250,7 +252,7 @@ class HybridBrokerAdapter(BrokerInterface):
 
     def place_order(self, request: OrderRequest) -> str:
         """Submit live order EXCLUSIVELY to Zerodha."""
-        if request.order_type in (OrderType.MARKET, OrderType.SL_M):
+        if request.order_type not in (OrderType.LIMIT, OrderType.SL):
             raise ValueError(
                 f"Exchange compliance violation: raw {request.order_type.value} orders are prohibited; "
                 "use bounded LIMIT or SL orders only."
@@ -267,7 +269,9 @@ class HybridBrokerAdapter(BrokerInterface):
         order_type: Optional[str] = None,
     ) -> bool:
         """Modify order EXCLUSIVELY on Zerodha."""
-        if order_type is not None and str(order_type).upper().strip() in ("MARKET", "SL-M", "SL_M"):
+        if isinstance(order_type, OrderType):
+            order_type = order_type.value
+        if order_type is not None and order_type not in ("LIMIT", "SL"):
             raise ValueError(
                 f"Exchange compliance violation: modifying order to raw {order_type} is prohibited."
             )
@@ -316,7 +320,10 @@ class HybridBrokerAdapter(BrokerInterface):
                 out["age_sec"] = round(now_m - self._providers_status_mono, 1)
                 return out
 
+            from apex3.broker.paper import PaperBroker
             zerodha = self._probe(self.execution_broker, "zerodha")
+            if isinstance(self.execution_broker, PaperBroker):
+                zerodha["status"] = "PAPER_SIMULATION"
             angel = self._probe(self.data_provider, "angel_one")
             fresh = {"zerodha": zerodha, "angel_one": angel}
             self._providers_status_cache = fresh

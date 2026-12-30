@@ -182,3 +182,9 @@ All calculations use official NSE and Zerodha fee schedules:
 * **Position Sizer**: [apex3/strategy/sizer.py](file:///c:/Users/itsme/OneDrive/Desktop/Algo%20Trading/apex3/strategy/sizer.py) — Risk and leverage budgeting.
 * **Stop & Target Module**: [apex3/strategy/trail.py](file:///c:/Users/itsme/OneDrive/Desktop/Algo%20Trading/apex3/strategy/trail.py) — Structural stop & 2.0R target calculators.
 * **Backtest Engine**: [backtest_3months.py](file:///c:/Users/itsme/OneDrive/Desktop/Algo%20Trading/backtest_3months.py) — High-performance 3-month backtest.
+
+---
+
+## 10. Permanent Core Logic Change Rule (1-Year FD Benchmark Gate)
+* **Rule**: Core trading logic (`apex3/strategy/signal.py`, `apex3/strategy/regime.py`, `apex3/strategy/trail.py`, core entry/exit rules in `apex3/strategy/engine.py`, and signal parameters in `apex3/config.yaml`) **must NOT be modified unless the new logic strictly beats 1-Year Bank FD returns (`> 7.00%` annualized Net ROI)** across at least the past 1 year of backtest sessions (`backtest_1year.py --enforce-fd-gate`) after deducting all Zerodha brokerage and statutory charges.
+* If a proposed core logic change fails to beat the 1-Year FD return threshold, the change is rejected and existing core logic remains unchanged.

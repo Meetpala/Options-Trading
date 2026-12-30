@@ -355,7 +355,7 @@ class AngelDataProvider:
                 continue
             try:
                 strike = round(float(item.get("strike", 0.0)) / 100.0, 2)
-                lot = int(float(item.get("lotsize", 1) or 1))
+                lot = int(float(item.get("lotsize") or 0))
                 tick = float(item.get("tick_size", 5.0) or 5.0)
                 if tick >= 1.0:
                     tick = round(tick / 100.0, 4)
@@ -429,6 +429,8 @@ class AngelDataProvider:
             return self._token_cache[clean]
         if self._smart_api and self._auth_token and hasattr(self._smart_api, "searchScrip"):
             try:
+                if self._rate_limiter and not self._rate_limiter.acquire("quotes", timeout=2.0):
+                    return ""
                 res = self._smart_api.searchScrip(exchange, clean)
                 if isinstance(res, dict) and res.get("status") and isinstance(res.get("data"), list):
                     target_ts = f"{clean}-EQ"
@@ -483,7 +485,7 @@ class AngelDataProvider:
         now_ist = datetime.now(IST)
         if feed_dt is not None:
             age_sec = (now_ist - feed_dt).total_seconds()
-            is_time_fresh = (-15.0 <= age_sec <= 15.0)
+            is_time_fresh = (-2.0 <= age_sec <= 15.0)
             quote_ts = feed_dt
         else:
             is_time_fresh = False
@@ -552,28 +554,13 @@ class AngelDataProvider:
                     )
             return quotes
 
-        if self._rate_limiter:
-            acquired = self._rate_limiter.acquire("quotes", timeout=2.0)
-            if not acquired:
-                logger.warning("Rate limit timeout acquiring quotes token for batch (%d symbols)", len(tokens_map))
-                for sym in clean_symbols:
-                    if sym not in quotes:
-                        quotes[sym] = Quote(
-                            symbol=sym,
-                            exchange=exchange,
-                            last_price=0.0,
-                            bid=0.0,
-                            ask=0.0,
-                            volume=0,
-                            timestamp=now_ist,
-                            is_fresh=False,
-                        )
-                return quotes
-
         token_list = list(tokens_map.keys())
         chunk_size = 50
         for i in range(0, len(token_list), chunk_size):
             chunk = token_list[i : i + chunk_size]
+            if self._rate_limiter and not self._rate_limiter.acquire("quotes", timeout=2.0):
+                logger.warning("Angel quote quota unavailable, marking remaining symbols stale")
+                break
             try:
                 if hasattr(self._smart_api, "getMarketData"):
                     m_data = self._smart_api.getMarketData(
@@ -589,7 +576,7 @@ class AngelDataProvider:
                                 ts = str(item.get("tradingSymbol", "")).replace("-EQ", "").upper()
                                 if ts in clean_symbols:
                                     sym = ts
-                            if not sym and len(chunk) == 1 and len(clean_symbols) == 1:
+                            if not sym and not tok and not item.get("tradingSymbol") and len(chunk) == 1 and len(clean_symbols) == 1:
                                 sym = clean_symbols[0]
                             if sym:
                                 quotes[sym] = self._parse_market_item(item, sym, exchange)

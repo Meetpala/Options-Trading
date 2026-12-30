@@ -11,6 +11,15 @@ echo "=================================================================="
 
 APP_USER="${SUDO_USER:-$USER}"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$APP_DIR"
+if [[ ! -s .env ]]; then
+    echo "Missing .env with broker and operator settings" >&2
+    exit 1
+fi
+if systemctl is-active --quiet apex-options.service; then
+    echo "A systemd engine is already running. Reconcile it before deploying Docker." >&2
+    exit 1
+fi
 
 # 1. Configure system timezone to Asia/Kolkata & enforce NTP synchronization
 echo "[1/6] Configuring system timezone to Asia/Kolkata (IST) & NTP sync..."
@@ -49,7 +58,6 @@ if command -v ufw &> /dev/null; then
     sudo ufw allow 22/tcp comment 'SSH access' || true
     sudo ufw allow 80/tcp comment 'Let s Encrypt HTTP ACME challenge' || true
     sudo ufw allow 443/tcp comment 'APEX-3 Caddy HTTPS OAuth & Dashboard' || true
-    sudo ufw allow 5000/tcp comment 'APEX-3 Direct HTTP Dashboard' || true
     sudo ufw allow out 443/tcp comment 'Broker HTTPS/WSS & Telegram API' || true
     sudo ufw allow out 53/udp comment 'DNS' || true
     sudo ufw allow out 53/tcp comment 'DNS TCP' || true
@@ -58,11 +66,11 @@ if command -v ufw &> /dev/null; then
 fi
 
 # 4. Install parameterized systemd unit file (for bare-venv systemd mode)
-echo "[4/6] Installing parameterized systemd unit (/etc/systemd/system/apex3.service)..."
+echo "[4/6] Installing parameterized systemd unit (/etc/systemd/system/apex-options.service)..."
 if [ -f "$APP_DIR/apex3.service" ]; then
     sed -e "s|__APEX3_USER__|$APP_USER|g" \
         -e "s|__APEX3_WORKDIR__|$APP_DIR|g" \
-        "$APP_DIR/apex3.service" | sudo tee /etc/systemd/system/apex3.service > /dev/null
+        "$APP_DIR/apex3.service" | sudo tee /etc/systemd/system/apex-options.service > /dev/null
     sudo systemctl daemon-reload
 fi
 
@@ -70,26 +78,38 @@ fi
 echo "[5/6] Preparing persistent data volumes..."
 mkdir -p "$APP_DIR/logs"
 touch "$APP_DIR/apex3_journal.db" "$APP_DIR/info.log" "$APP_DIR/.env"
-chmod 666 "$APP_DIR/apex3_journal.db" "$APP_DIR/info.log" "$APP_DIR/.env" 2>/dev/null || true
-chmod -R 777 "$APP_DIR/logs" 2>/dev/null || true
+chmod 600 "$APP_DIR/apex3_journal.db" "$APP_DIR/info.log" "$APP_DIR/.env"
+chmod 700 "$APP_DIR/logs"
+export APEX_UID="$(id -u "$APP_USER")"
+export APEX_GID="$(id -g "$APP_USER")"
+sudo chown "$APEX_UID:$APEX_GID" .env apex3_journal.db info.log logs
 
 # 6. Build and launch APEX-3 container
 echo "[6/6] Building and launching APEX-3 Docker container..."
-sudo docker compose down 2>/dev/null || true
-sudo docker compose build --no-cache
-sudo docker compose up -d
+sudo docker network inspect apex-net >/dev/null 2>&1 || sudo docker network create apex-net
+if [[ -n "$(sudo docker compose ps -q apex3)" ]]; then
+    echo "Existing engine detected. Verify positions before replacing it." >&2
+    exit 1
+fi
+sudo env APEX_UID="$APEX_UID" APEX_GID="$APEX_GID" APEX3_MODE=paper docker compose up --build --wait --wait-timeout 120 -d
+curl -fsS --max-time 5 http://127.0.0.1:5001/ping >/dev/null
 
 PUBLIC_IP=$(curl -s https://api.ipify.org || hostname -I | awk '{print $1}')
 DASH_IP=$(echo "$PUBLIC_IP" | tr '.' '-')
-HTTPS_DOMAIN="${DASH_IP}.sslip.io"
+HTTPS_DOMAIN="opt.${DASH_IP}.sslip.io"
 
 echo ""
 echo "=================================================================="
-echo "  SUCCESS: APEX-3 IS NOW RUNNING ON THE CLOUD (WITH AUTO-HTTPS)!  "
+echo "  PAPER engine answered locally. External HTTPS requires the separate proxy.  "
 echo "=================================================================="
 echo "  Cloud Public IP   : $PUBLIC_IP"
-echo "  HTTPS Domain      : https://$HTTPS_DOMAIN"
-echo "  Operator Dashboard: https://$HTTPS_DOMAIN  (or http://$PUBLIC_IP:5000)"
+echo "  Proposed domain   : https://$HTTPS_DOMAIN"
+if curl -fsS --max-time 8 "https://$HTTPS_DOMAIN/ping" >/dev/null; then
+    echo "  External ping succeeded. Verify dashboard identity and broker sessions separately."
+else
+    echo "  External ping failed. Check DNS, TLS and the proxy on apex-net." >&2
+    exit 1
+fi
 echo "  Kite 1-Click Login: https://$HTTPS_DOMAIN/login/kite"
 echo "  Health Check      : https://$HTTPS_DOMAIN/health"
 echo ""

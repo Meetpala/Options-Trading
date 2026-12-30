@@ -12,6 +12,9 @@
   "max_drawdown_inr": 0.0,
   "max_drawdown_pct": 0.0,
   "sharpe_ratio": -1.07,
+  "fd_benchmark_pct": 7.0,
+  "beats_fd_1y": false,
+  "fd_alpha_pct": -2.58,
   "charges_breakdown": {
     "brokerage": 73.93,
     "stt": 30.91,
